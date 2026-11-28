@@ -117,6 +117,19 @@ Temporadas inteiras (calendário, classificação e todas as corridas já disput
 
 > **Login F1 TV:** se o backend do ao vivo estiver ligado, entre pelo botão **Entrar com a F1 TV** da aba Ao vivo: o token vale também para o pipeline. Sem isso, na primeira execução o FastF1 pede o e-mail e a senha da conta F1 TV no terminal. Rode o script você mesmo num terminal interativo para isso. O token fica em `~/Library/Application Support/fastf1/f1auth_token.json` (fora do repositório) e é reutilizado até expirar. Depois disso é preciso entrar de novo. Nunca coloque `F1_USERNAME` ou `F1_PASSWORD` em arquivos versionados.
 
+#### Publicação automática (macOS)
+Depois de cada sessão (treinos, classificação sprint, sprint, classificação e corrida), os dados sobem sozinhos para o site. Para ligar, rode uma vez:
+
+```bash
+cd pipeline && ./install_auto_publish.sh
+```
+
+- O agendador do macOS (launchd) roda `pipeline/auto_publish.py` a cada 30 min, com o Mac ligado e acordado. Se o Mac estava dormindo, ele roda assim que o Mac acorda.
+- **Quando sobe:** cerca de 1h30 depois da largada dos treinos e da classificação e 2h45 depois da largada da corrida. Corrida e sprint são exportadas de novo 6 h depois da largada, já com as punições. Depois da corrida, a classificação do campeonato é atualizada quando o Jolpica fecha a rodada. Só olha sessões dos últimos 3 dias: nunca refaz a temporada inteira.
+- **Onde roda:** numa pasta só da automação, `../apexView-publish`. É um `git worktree` em `origin/main` que usa o `.venv` e o cache do FastF1 da pasta principal. O script commita só `data/` e faz push para o `main`, e a Vercel publica o site. Se a pasta principal estiver no `main`, ela também avança, sempre por fast-forward. As suas pastas de trabalho não são tocadas.
+- **Avisos:** uma notificação do macOS avisa quando os dados entram no ar e quando algo trava: token F1 TV vencido, push recusado ou sessão que falhou 8 vezes. Com o token vencido, entre de novo pela aba Ao vivo, e a próxima rodada publica o que ficou pendente.
+- **Log:** `tail -f ~/Library/Logs/apexView/auto_publish.log`. Para ver o que faria sem exportar: `python auto_publish.py --dry-run`. Para desligar: `./install_auto_publish.sh --uninstall`.
+
 ### 4.3 Frontend
 ```bash
 cd .. && npm create vite@latest web -- --template react-ts

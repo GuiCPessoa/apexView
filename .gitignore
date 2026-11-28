@@ -1,5 +1,5 @@
 # Python
-pipeline/cache/
+pipeline/cache
 pipeline/.venv/
 .venv/
 __pycache__/
