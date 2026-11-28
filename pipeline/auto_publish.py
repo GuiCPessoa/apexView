@@ -178,8 +178,21 @@ def notify_once(state: dict, key: str, message: str, every: timedelta = timedelt
     notify(message)
 
 
+GIT_TIMEOUT_S = 10 * 60  # push/fetch parados (ex.: o macOS pedindo acesso ao Porta-Chaves) não travam a automação
+
+
 def git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, env=env,
+            stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            f"git {args[0]} sem resposta em {GIT_TIMEOUT_S // 60} min "
+            "(o macOS pode estar pedindo acesso ao Porta-Chaves: clique em Permitir sempre)"
+        ) from None
     if check and proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)}: {(proc.stderr or proc.stdout).strip()}")
     return proc
