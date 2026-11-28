@@ -265,7 +265,7 @@ const SPARK_W = 240
 const SPARK_H = 64
 
 /** Diferença entre os dois pilotos nas últimas voltas (B atrás de A = positivo). */
-function DuelSpark({ series, color }: { series: [number, number][]; color: string }) {
+export function DuelSpark({ series, color }: { series: [number, number][]; color: string }) {
   if (series.length < 2) return <p className="muted lv-note">A tendência aparece depois de duas voltas dos dois.</p>
   const vals = series.map((p) => p[1])
   const lo = Math.min(0, ...vals)

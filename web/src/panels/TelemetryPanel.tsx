@@ -15,7 +15,11 @@ interface Props {
   focus: string[]
   /** Trocar o piloto A ou B no seletor muda o foco do painel inteiro. */
   onFocusChange: (focus: string[]) => void
-  span: 8 | 12
+  span?: 8 | 12
+  /** Área na grade da tela Sessões, no lugar de `span`. */
+  area?: string
+  /** Cartão curto da grade: só os gráficos da melhor volta de cada um, sem seletores. */
+  compact?: boolean
 }
 
 const COMPOUND_LETTER: Record<string, string> = { SOFT: 'S', MEDIUM: 'M', HARD: 'H', INTERMEDIATE: 'I', WET: 'W' }
@@ -29,7 +33,7 @@ function defaultPair(laps: Lap[], results: DriverResult[], available: string[]):
   return [best.driver, other?.driver ?? null]
 }
 
-export default function TelemetryPanel({ path, meta, results, laps, focus, onFocusChange, span }: Props) {
+export default function TelemetryPanel({ path, meta, results, laps, focus, onFocusChange, span, area, compact = false }: Props) {
   const available = meta.telemetry
   const defaults = useMemo(() => defaultPair(laps, results, available), [laps, results, available])
   const [driverA, pairB] = telemetryPair(focus, defaults, available)
@@ -104,10 +108,11 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
     }
   }
 
-  const title = 'Telemetria'
+  const title = compact ? 'Telemetria · melhores voltas' : 'Telemetria'
+  const id = compact ? undefined : 'telemetry'
   if (available.length === 0) {
     return (
-      <Card title={title} span={span} id="telemetry">
+      <Card title={title} span={span} area={area} id={id} className={compact ? 'tele-compact' : undefined}>
         <p className="muted">Esta sessão não tem telemetria exportada.</p>
       </Card>
     )
@@ -116,11 +121,59 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
   const i = hover
   const at = comparison && i != null ? comparison : null
 
+  if (compact) {
+    const tag = (d: string | null, color: string, info: Lap | undefined) =>
+      d && (
+        <span className="tele-tag">
+          <i style={{ background: color }} />
+          {d} V{info?.lap ?? '?'} <span className="mono">{formatLapTime(info?.lapTime ?? null)}</span>
+        </span>
+      )
+    return (
+      <Card
+        title={title}
+        area={area}
+        className="tele-compact"
+        aside={
+          <>
+            {tag(driverA, colorA, lapInfoA)}
+            {tag(driverB, colorB, lapInfoB)}
+            <a
+              className="tele-open"
+              href="#telemetry"
+              onClick={(e) => {
+                e.preventDefault()
+                document.getElementById('telemetry')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
+            >
+              completa ↓
+            </a>
+          </>
+        }
+      >
+        {error && <p className="notice error">{error}</p>}
+        {comparison ? (
+          <TelemetryCharts
+            comparison={comparison}
+            colorA={colorA}
+            colorB={colorB}
+            corners={track?.corners ?? []}
+            onHover={setHover}
+            compact
+          />
+        ) : (
+          !error && <p className="muted loading">{missing.length ? `Sem telemetria de ${missing.join(' e ')}.` : 'Carregando telemetria…'}</p>
+        )}
+      </Card>
+    )
+  }
+
   return (
     <Card
       title={title}
       span={span}
-      id="telemetry"
+      area={area}
+      id={id}
       aside={<span className="muted">{driverB ? 'clique em dois pilotos para comparar' : 'só um piloto · escolha B para comparar'}</span>}
     >
       {error && <p className="notice error">{error}</p>}

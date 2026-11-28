@@ -11,7 +11,17 @@ interface Props {
   colorB: string
   corners: Corner[]
   onHover: (index: number | null) => void
+  /** Versão curta (cartão da grade): velocidade, diferença, acelerador e freio, com alturas menores. */
+  compact?: boolean
 }
+
+// gráficos da versão curta, na ordem, com a altura de cada um
+const COMPACT: [string, string, number][] = [
+  ['speed', 'Velocidade', 92],
+  ['delta', 'Δ B − A', 38],
+  ['throttle', 'Acelerador', 32],
+  ['brake', 'Freio', 16],
+]
 
 interface ChartSpec {
   key: string
@@ -118,7 +128,7 @@ function cornersPlugin(corners: Corner[], color: string): uPlot.Plugin {
   }
 }
 
-export default function TelemetryCharts({ comparison, colorA, colorB, corners, onHover }: Props) {
+export default function TelemetryCharts({ comparison, colorA, colorB, corners, onHover, compact = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const hoverRef = useRef(onHover)
   useEffect(() => {
@@ -137,7 +147,13 @@ export default function TelemetryCharts({ comparison, colorA, colorB, corners, o
     let syncing = false
 
     // sem B não há diferença a mostrar
-    const charts = comparison.b ? CHARTS : CHARTS.filter((s) => !s.delta)
+    const full = comparison.b ? CHARTS : CHARTS.filter((s) => !s.delta)
+    const charts = compact
+      ? COMPACT.flatMap(([key, label, height]) => {
+          const spec = full.find((s) => s.key === key)
+          return spec ? [{ ...spec, label, height, showCorners: false }] : []
+        })
+      : full
 
     for (const spec of charts) {
       const wrap = document.createElement('div')
@@ -173,14 +189,14 @@ export default function TelemetryCharts({ comparison, colorA, colorB, corners, o
             stroke: axisColor,
             grid: { stroke: gridColor, width: 1 },
             ticks: { stroke: gridColor },
-            size: isLast ? 30 : 8,
+            size: isLast ? (compact ? 22 : 30) : compact ? 2 : 8,
             values: isLast ? (_u, vals) => vals.map((v) => `${(v / 1000).toFixed(1)} km`) : () => [],
           },
           {
             stroke: axisColor,
             grid: { stroke: gridColor, width: 1 },
             ticks: { stroke: gridColor },
-            size: 48,
+            size: compact ? 40 : 48,
             ...(spec.step && spec.key !== 'gear' ? { values: () => [] } : {}),
           },
         ],
@@ -245,7 +261,7 @@ export default function TelemetryCharts({ comparison, colorA, colorB, corners, o
       for (const p of plots) p.destroy()
       container.innerHTML = ''
     }
-  }, [comparison, colorA, colorB, corners])
+  }, [comparison, colorA, colorB, corners, compact])
 
-  return <div ref={containerRef} className="tcharts" />
+  return <div ref={containerRef} className={`tcharts ${compact ? 'compact' : ''}`} />
 }

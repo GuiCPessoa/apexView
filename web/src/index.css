@@ -4185,3 +4185,431 @@ select.ms-add {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* ---------- Sessões em grade (mesma linguagem do Ao vivo) ----------
+   A sessão | B piloto | C piloto | D resultado
+   E replay (2 colunas) | F duelo | D resultado
+   G destaques | H telemetria (2 colunas) | I direção de prova
+   — análise: posições, pit stops, estratégia, diferença, mini setores, clima e telemetria completa */
+.ss-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-rows: minmax(186px, auto) 474px 290px;
+  grid-auto-rows: auto;
+  grid-template-areas:
+    'ses drvA drvB res'
+    'map map duel res'
+    'hl tel tel rc'
+    'band band band band'
+    'pos pos pos pits'
+    'strat strat gaps gaps'
+    'mini mini mini wx'
+    'tele tele tele tele';
+}
+
+.ss-grid.other {
+  grid-template-areas:
+    'ses drvA drvB res'
+    'map map duel res'
+    'hl tel tel rc'
+    'band band band band'
+    'evo evo evo wx'
+    'sec sec sec sec'
+    'tele tele tele tele';
+}
+
+/* sem replay o lugar do mapa fica com os mini setores, que crescem com o conteúdo */
+.ss-grid.no-replay {
+  grid-template-rows: minmax(186px, auto) minmax(474px, auto) 290px;
+}
+
+.ss-ses {
+  grid-area: ses;
+}
+
+.ss-drv-a {
+  grid-area: drvA;
+}
+
+.ss-drv-b {
+  grid-area: drvB;
+}
+
+.ss-duel {
+  grid-area: duel;
+}
+
+.ss-hl {
+  grid-area: hl;
+}
+
+.ss-grid > .card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.ss-grid > .card .card-head {
+  flex: none;
+  min-height: 22px;
+  margin-bottom: 8px;
+}
+
+.ss-grid > .card .card-head h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ss-grid > .card .card-aside {
+  min-width: 0;
+  font-size: 12px;
+}
+
+/* resultado, direção de prova e pit stops rolam por dentro: o tamanho vem da grade */
+.ss-res,
+.ss-grid .rc-card {
+  contain: size;
+}
+
+.ss-grid .rc-card .rc-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.ss-grid .rc-card .foot {
+  display: none;
+}
+
+.ss-pits {
+  contain: size;
+}
+
+.ss-grid .lv-scroll .table-wrap {
+  overflow: visible;
+}
+
+/* A · sessão */
+.ss-ses .session-picker {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ss-ses .picker-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.ss-ses .picker-row label.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ss-ses .picker-row label > span {
+  display: none;
+}
+
+.ss-ses .picker-row select {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+
+.ss-ses .session-pills {
+  align-self: flex-start;
+  padding: 2px;
+}
+
+.ss-ses .session-pills button {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.ss-ses h1 {
+  margin: auto 0 0;
+  font-size: 22px;
+  line-height: 1.05;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.ss-ses p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+}
+
+/* B, C · pilotos */
+.ss-pos {
+  flex: none;
+  text-align: right;
+}
+
+.ss-pos small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ss-pos .up {
+  color: var(--up);
+}
+
+.ss-pos .down {
+  color: #f87171;
+}
+
+.ss-kv {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.ss-tyres {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.ss-tyres .tyre {
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
+}
+
+/* G · destaques */
+.ss-hl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.ss-hl-grid b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.ss-hl-grid b i {
+  flex: none;
+  display: inline-block;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+.ss-hl-grid small {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* E · replay: o mapa encolhe para caber na grade */
+.ss-grid .replay-card .track-map {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.ss-grid .replay-card .foot {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.ss-grid .replay-controls {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.ss-grid .replay-controls .icon-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.ss-grid .replay-controls .timeline {
+  min-width: 80px;
+}
+
+.ss-grid .replay-controls .clock {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.ss-grid .replay-controls .speeds button {
+  padding: 3px 7px;
+  font-size: 12px;
+}
+
+/* H · telemetria curta */
+.tele-compact .tcharts {
+  padding: 0;
+}
+
+.tcharts.compact .tchart-title {
+  top: 0;
+  left: 46px;
+  font-size: 10.5px;
+}
+
+.tele-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.tele-tag i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.tele-tag .mono {
+  color: var(--muted);
+}
+
+.tele-open {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* faixa que separa o topo da análise */
+.ss-band {
+  grid-area: band;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ss-band::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.ss-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* telas menores: duas colunas e depois uma; os blocos ganham altura própria */
+@media (max-width: 1100px) {
+  .ss-grid,
+  .ss-grid.no-replay {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-template-areas:
+      'ses ses'
+      'drvA drvB'
+      'map map'
+      'duel hl'
+      'tel tel'
+      'res res'
+      'rc rc'
+      'band band'
+      'pos pos'
+      'pits pits'
+      'strat strat'
+      'gaps gaps'
+      'mini mini'
+      'wx wx'
+      'tele tele';
+  }
+
+  .ss-grid.other {
+    grid-template-areas:
+      'ses ses'
+      'drvA drvB'
+      'map map'
+      'duel hl'
+      'tel tel'
+      'res res'
+      'rc rc'
+      'band band'
+      'evo evo'
+      'wx wx'
+      'sec sec'
+      'tele tele';
+  }
+
+  .ss-res,
+  .ss-grid .rc-card {
+    contain: none;
+  }
+
+  .ss-grid.with-replay .replay-card {
+    height: 460px;
+  }
+
+  .ss-res {
+    max-height: 560px;
+  }
+
+  .ss-pits {
+    contain: none;
+    max-height: 420px;
+  }
+
+  .ss-grid .rc-card {
+    height: 380px;
+  }
+
+  .tele-compact {
+    height: 290px;
+  }
+}
+
+@media (max-width: 700px) {
+  .ss-grid,
+  .ss-grid.no-replay,
+  .ss-grid.other {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ss-grid,
+  .ss-grid.no-replay {
+    grid-template-areas: 'ses' 'drvA' 'drvB' 'map' 'duel' 'hl' 'tel' 'res' 'rc' 'band' 'pos' 'pits' 'strat' 'gaps' 'mini' 'wx' 'tele';
+  }
+
+  .ss-grid.other {
+    grid-template-areas: 'ses' 'drvA' 'drvB' 'map' 'duel' 'hl' 'tel' 'res' 'rc' 'band' 'evo' 'wx' 'sec' 'tele';
+  }
+
+  .ss-grid.with-replay .replay-card {
+    height: 380px;
+  }
+
+  .tele-compact .card-aside .tele-tag .mono {
+    display: none;
+  }
+}
+
+/* no resultado da grade, só a sigla (a equipe está nos cartões dos pilotos) */
+.ss-res .team-name {
+  display: none;
+}

@@ -43,6 +43,8 @@ interface Props extends FocusProps {
   laps: Lap[]
   /** Voltas completas do líder no replay (null antes de começar), para o cursor dos gráficos. */
   onLap: (lap: number | null) => void
+  /** Tela Sessões em grade: mapa, direção de prova e clima nas áreas map, rc e wx (sem a torre). */
+  grid?: boolean
 }
 
 interface ReplayData {
@@ -85,7 +87,7 @@ export default function ReplayPanel({ path, ...props }: Props) {
 
   if (error || !data) {
     return (
-      <Card title="Mapa e replay" span={12} id="replay">
+      <Card title="Mapa e replay" span={props.grid ? undefined : 12} area={props.grid ? 'map' : undefined} id="replay">
         {error ? (
           <p className="notice error">{error}</p>
         ) : (
@@ -99,7 +101,7 @@ export default function ReplayPanel({ path, ...props }: Props) {
   return <Replay {...props} data={data} />
 }
 
-function Replay({ meta, results, laps, data, focus, onToggle, onLap }: Omit<Props, 'path'> & { data: ReplayData }) {
+function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = false }: Omit<Props, 'path'> & { data: ReplayData }) {
   const { start, end } = meta.replay!
   const [t, setT] = useState(start)
   const [playing, setPlaying] = useState(false)
@@ -230,8 +232,9 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap }: Omit<Prop
   return (
     <>
       <Card
-        title="Mapa e replay"
-        span={8}
+        title={grid ? 'Replay' : 'Mapa e replay'}
+        span={grid ? undefined : 8}
+        area={grid ? 'map' : undefined}
         id="replay"
         className="replay-card"
         aside={
@@ -313,14 +316,17 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap }: Omit<Prop
         </p>
       </Card>
 
-      <Card title="Torre" span={4} className="tower-card" aside={<span className="muted">acompanha o replay</span>}>
-        <Tower rows={tower} focus={focus} onToggle={onToggle} />
-      </Card>
+      {!grid && (
+        <Card title="Torre" span={4} className="tower-card" aside={<span className="muted">acompanha o replay</span>}>
+          <Tower rows={tower} focus={focus} onToggle={onToggle} />
+        </Card>
+      )}
 
       {data.raceControl && (
         <Card
           title="Direção de prova"
-          span={8}
+          span={grid ? undefined : 8}
+          area={grid ? 'rc' : undefined}
           className="rc-card"
           aside={
             <div className="seg" role="group" aria-label="Mensagens mostradas">
@@ -346,7 +352,13 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap }: Omit<Prop
         </Card>
       )}
       {data.weather && (
-        <Card title="Clima" span={4} className="weather-card" aside={<span className="muted">acompanha o replay</span>}>
+        <Card
+          title={grid ? 'Clima na sessão' : 'Clima'}
+          span={grid ? undefined : 4}
+          area={grid ? 'wx' : undefined}
+          className="weather-card"
+          aside={<span className="muted">acompanha o replay</span>}
+        >
           <WeatherPanel samples={data.weather} now={weatherNow} formatX={raceClock} />
         </Card>
       )}

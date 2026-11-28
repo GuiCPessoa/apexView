@@ -1,19 +1,23 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card from '../components/Card'
+import RaceControlFeed from '../components/RaceControlFeed'
 import SessionPicker from '../components/SessionPicker'
-import { formatGap, formatLapTime, loadLaps, loadMeta, loadResults } from '../lib/data'
+import WeatherPanel from '../components/WeatherPanel'
+import { loadLaps, loadMeta, loadRaceControl, loadResults, loadWeather } from '../lib/data'
 import { toggleFocus } from '../lib/focus'
 import { neutralizedLaps, pitStops, raceDrivers, totalLaps } from '../lib/race'
+import { formatClock } from '../lib/replay'
 import { useAsync, type SessionTab } from '../lib/route'
-import { SESSION_LABEL, rankingByBestLap } from '../lib/session'
-import { fastestLap } from '../lib/telemetry'
+import { shownPair } from '../lib/sessionSummary'
+import { similarColors } from '../lib/telemetry'
 import { EvolutionChart, SectorsTable } from '../panels/QualiPanels'
 import { GapsChart, PitTable, PositionsChart, RaceResults, Strategy } from '../panels/RacePanels'
 import ReplayPanel from '../panels/ReplayPanel'
 import { PracticeResults, QualifyingResults } from '../panels/ResultsPanels'
 import MiniSectorsPanel from '../panels/MiniSectorsPanel'
+import { Highlights, SessionBox, SessionDriverCard, SessionDuel, useSessionFacts } from '../panels/SessionPanels'
 import TelemetryPanel from '../panels/TelemetryPanel'
-import type { DataIndex, DriverResult, Lap, SessionIndexEntry, SessionMeta } from '../types/data'
+import type { DataIndex, DriverResult, Lap, RaceControlMessage, SessionIndexEntry, SessionMeta } from '../types/data'
 
 // links antigos (#/sessao/.../telemetria etc.) rolam até o cartão correspondente
 const TAB_ANCHOR: Partial<Record<SessionTab, string>> = {
@@ -43,14 +47,16 @@ export default function SessionView({ path, tab, index }: { path: string | null;
     )
   }
 
+  const ready = meta && results && laps && current && entry
   return (
     <section className="session">
-      {entry && <SessionPicker index={index} current={entry} />}
+      {/* enquanto carrega, o seletor fica sozinho; depois ele vai para o bloco da sessão */}
+      {entry && !ready && <SessionPicker index={index} current={entry} />}
       {!known && <p className="notice">Sessão {current} não exportada.</p>}
       {error && <p className="notice error">{error}</p>}
       {known && !data && !error && <p className="notice">Carregando…</p>}
-      {meta && results && laps && current && (
-        <Dashboard key={current} path={current} meta={meta} results={results} laps={laps} tab={tab} />
+      {ready && (
+        <Dashboard key={current} path={current} meta={meta} results={results} laps={laps} tab={tab} index={index} entry={entry} />
       )}
     </section>
   )
@@ -70,58 +76,92 @@ interface DashboardProps {
   results: DriverResult[]
   laps: Lap[]
   tab: SessionTab
+  index: DataIndex
+  entry: SessionIndexEntry
 }
 
-/** Painel único da sessão: todos os cartões compartilham os pilotos em foco e a volta do replay. */
-function Dashboard({ path, meta, results, laps, tab }: DashboardProps) {
-  const [focus, setFocus] = useState<string[]>([])
+/** Primeiros colocados (ou mais rápidos, nos treinos): os dois começam em foco. */
+function initialFocus(meta: SessionMeta, results: DriverResult[], laps: Lap[]): string[] {
+  if (meta.session.startsWith('FP')) {
+    const best = new Map<string, number>()
+    for (const l of laps) if (l.lapTime != null && !l.deleted && (best.get(l.driver) ?? Infinity) > l.lapTime) best.set(l.driver, l.lapTime)
+    return [...best.entries()].sort((a, b) => a[1] - b[1]).slice(0, 2).map(([d]) => d)
+  }
+  return shownPair([], results).filter((d): d is string => d != null)
+}
+
+/**
+ * Tela da sessão na mesma grade do Ao vivo: sessão, pilotos em foco, resultado, replay, duelo,
+ * destaques, telemetria e direção de prova no topo; as análises da sessão embaixo.
+ * Todos os blocos compartilham os pilotos em foco e a volta do replay.
+ */
+function Dashboard({ path, meta, results, laps, tab, index, entry }: DashboardProps) {
+  const [focus, setFocus] = useState<string[]>(() => initialFocus(meta, results, laps))
   const [cursorLap, setCursorLap] = useState<number | null>(null)
   const onToggle = useCallback((d: string) => setFocus((f) => toggleFocus(f, d)), [])
-
-  const isRace = meta.session === 'R' || meta.session === 'S'
-  const isQuali = meta.session === 'Q' || meta.session === 'SQ'
+  const facts = useSessionFacts(meta, results, laps)
+  const isRace = facts.kind === 'race'
+  const hasReplay = isRace && meta.replay != null
 
   useEffect(() => {
     const anchor = TAB_ANCHOR[tab]
     if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'start' })
   }, [tab])
 
+  // os cartões A e B: os pilotos em foco, completados pelos primeiros
+  const base = facts.kind === 'practice' ? facts.ranking.map((r) => r.driver) : []
+  const [a, b] = facts.kind === 'practice' ? practicePair(focus, base) : shownPair(focus, results)
+  const colorOf = (d: string | null) => (d ? (facts.by.get(d)?.teamColor ?? '#8b8b97') : '#8b8b97')
+  const ca = colorOf(a)
+  const rawB = colorOf(b)
+  const cb = similarColors(ca, rawB) ? '#ececf0' : rawB
+
+  const resultTitle = isRace ? 'Resultado' : facts.kind === 'quali' ? 'Classificação' : 'Tempos'
   return (
     <>
-      <Hero meta={meta} results={results} laps={laps} />
-      <FocusBar focus={focus} results={results} onToggle={onToggle} onClear={() => setFocus([])} />
-      <div className="dash">
-        {isRace ? (
-          <RaceCards
-            path={path}
-            meta={meta}
-            results={results}
-            laps={laps}
-            focus={focus}
-            onToggle={onToggle}
-            setFocus={setFocus}
-            cursorLap={cursorLap}
-            onLap={setCursorLap}
-          />
+      <div className={`ss-grid ${isRace ? 'race' : 'other'} ${hasReplay ? 'with-replay' : 'no-replay'}`}>
+        <SessionBox meta={meta} index={index} entry={entry} laps={laps} />
+        <SessionDriverCard driver={a} slot="A" color={ca} facts={facts} />
+        <SessionDriverCard driver={b} slot="B" color={cb} facts={facts} />
+        <Card title={resultTitle} area="res" className="results-card ss-res" aside={<span className="muted">clique para pôr em foco</span>}>
+          <div className="lv-scroll">
+            {isRace ? (
+              <RaceResults results={results} laps={laps} focus={focus} onToggle={onToggle} />
+            ) : facts.kind === 'quali' ? (
+              <QualifyingResults meta={meta} results={results} focus={focus} onToggle={onToggle} />
+            ) : (
+              <PracticeResults results={results} laps={laps} focus={focus} onToggle={onToggle} />
+            )}
+          </div>
+        </Card>
+
+        {hasReplay ? (
+          <ReplayPanel path={path} meta={meta} results={results} laps={laps} onLap={setCursorLap} focus={focus} onToggle={onToggle} grid />
         ) : (
           <>
-            <TelemetryPanel path={path} meta={meta} results={results} laps={laps} focus={focus} onFocusChange={setFocus} span={8} />
-            <Card title="Resultado" span={4} className="results-card">
-              {isQuali ? (
-                <QualifyingResults meta={meta} results={results} focus={focus} onToggle={onToggle} />
-              ) : (
-                <PracticeResults results={results} laps={laps} focus={focus} onToggle={onToggle} />
-              )}
-            </Card>
-            <MiniSectorsPanel path={path} meta={meta} results={results} laps={laps} />
-            <Card title="Melhores voltas e setores" span={12} id="sectors">
-              <SectorsTable results={results} laps={laps} focus={focus} onToggle={onToggle} />
-            </Card>
-            <Card title="Evolução da sessão" span={12}>
+            <MiniSectorsPanel path={path} meta={meta} results={results} laps={laps} area="map" />
+            <StaticFeeds path={path} laps={laps} results={results} focus={focus} onToggle={onToggle} />
+          </>
+        )}
+        <SessionDuel a={a} b={b} colors={[ca, cb]} facts={facts} />
+        <Highlights kind={facts.kind} results={results} laps={laps} />
+        <TelemetryPanel path={path} meta={meta} results={results} laps={laps} focus={focus} onFocusChange={setFocus} area="tel" compact />
+
+        <div className="ss-band">{isRace ? 'Análise da corrida' : facts.kind === 'quali' ? 'Análise da classificação' : 'Análise do treino'}</div>
+
+        {isRace ? (
+          <RaceAnalysis meta={meta} path={path} results={results} laps={laps} focus={focus} onToggle={onToggle} cursorLap={cursorLap} mini={hasReplay} />
+        ) : (
+          <>
+            <Card title="Evolução da sessão" area="evo">
               <EvolutionChart meta={meta} results={results} laps={laps} focus={focus} />
+            </Card>
+            <Card title="Melhores voltas e setores" area="sec" id="sectors">
+              <SectorsTable results={results} laps={laps} focus={focus} onToggle={onToggle} />
             </Card>
           </>
         )}
+        <TelemetryPanel path={path} meta={meta} results={results} laps={laps} focus={focus} onFocusChange={setFocus} area="tele" />
       </div>
       <p className="foot">
         Dados: FastF1 {meta.fastf1Version} · gerado em {new Date(meta.generatedAt).toLocaleString('pt-BR')}
@@ -130,51 +170,56 @@ function Dashboard({ path, meta, results, laps, tab }: DashboardProps) {
   )
 }
 
-function RaceCards({
-  path,
+/** Treinos: o par segue o foco, completado pelos mais rápidos. */
+function practicePair(focus: string[], ranking: string[]): [string | null, string | null] {
+  const unique = [...new Set([...focus, ...ranking])]
+  return [unique[0] ?? null, unique[1] ?? null]
+}
+
+function RaceAnalysis({
   meta,
+  path,
   results,
   laps,
   focus,
   onToggle,
-  setFocus,
   cursorLap,
-  onLap,
-}: Omit<DashboardProps, 'tab'> & {
+  mini,
+}: {
+  meta: SessionMeta
+  path: string
+  results: DriverResult[]
+  laps: Lap[]
   focus: string[]
   onToggle: (d: string) => void
-  setFocus: (f: string[]) => void
   cursorLap: number | null
-  onLap: (lap: number | null) => void
+  /** mini setores aqui embaixo (sem replay, eles já ocupam o lugar do mapa) */
+  mini: boolean
 }) {
   const drivers = useMemo(() => raceDrivers(results), [results])
   const n = useMemo(() => totalLaps(laps), [laps])
   const bands = useMemo(() => neutralizedLaps(laps), [laps])
   const stops = useMemo(() => pitStops(laps, drivers.map((d) => d.driver)), [laps, drivers])
   const focusProps = { focus, onToggle }
-
   return (
     <>
-      {meta.replay && <ReplayPanel path={path} meta={meta} results={results} laps={laps} onLap={onLap} {...focusProps} />}
-      <TelemetryPanel path={path} meta={meta} results={results} laps={laps} focus={focus} onFocusChange={setFocus} span={8} />
-      <Card title="Resultado" span={4} className="results-card" aside={<span className="muted">clique para focar</span>}>
-        <RaceResults results={results} laps={laps} {...focusProps} />
-      </Card>
-      <MiniSectorsPanel path={path} meta={meta} results={results} laps={laps} />
-      <Card title="Posições volta a volta" span={6} id="positions">
+      <Card title="Posições volta a volta" area="pos" id="positions">
         <PositionsChart drivers={drivers} results={results} laps={laps} n={n} bands={bands} cursorLap={cursorLap} {...focusProps} />
       </Card>
-      <Card title="Estratégia de pneus" span={6}>
+      <Card title="Pit stops" area="pits" className="ss-pits" aside={<span className="muted">{stops.filter((s) => s.pitLaneTime != null).length} paradas</span>}>
+        <div className="lv-scroll">
+          <PitTable stops={stops} drivers={drivers} {...focusProps} />
+        </div>
+      </Card>
+      <Card title="Estratégia de pneus" area="strat">
         <Strategy drivers={drivers} laps={laps} n={n} cursorLap={cursorLap} {...focusProps} />
       </Card>
-      <Card title="Diferença para o líder" span={8}>
+      <Card title="Diferença para o líder" area="gaps">
         <GapsChart drivers={drivers} laps={laps} n={n} bands={bands} focus={focus} cursorLap={cursorLap} />
       </Card>
-      <Card title="Pit stops" span={4} aside={<span className="muted">{stops.filter((s) => s.pitLaneTime != null).length} paradas</span>}>
-        <PitTable stops={stops} drivers={drivers} {...focusProps} />
-      </Card>
+      {mini && <MiniSectorsPanel path={path} meta={meta} results={results} laps={laps} area="mini" />}
       {bands.size > 0 && (
-        <p className="foot span-12">
+        <p className="foot ss-note">
           Faixas amarelas nos gráficos: voltas com safety car (mais forte) ou VSC (mais fraca). Faixa vermelha: bandeira
           vermelha.
         </p>
@@ -183,149 +228,39 @@ function RaceCards({
   )
 }
 
-// ---------- Cabeçalho ----------
-
-interface Stat {
-  label: string
-  value: ReactNode
-  sub: ReactNode
-}
-
-const bar = (r: DriverResult | undefined) => (
-  <span className="team-bar" style={{ background: r?.teamColor ?? 'var(--muted)' }} />
-)
-
-function raceStats(results: DriverResult[], laps: Lap[]): Stat[] {
-  const sorted = [...results].sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
-  const winner = sorted[0]
-  const fl = fastestLap(laps)
-  const gained = results
-    .filter((r) => r.position != null && r.gridPosition && /^\d+$/.test(r.classifiedPosition ?? ''))
-    .map((r) => ({ r, delta: r.gridPosition! - r.position! }))
-    .sort((a, b) => b.delta - a.delta)[0]
-  const stops = pitStops(laps, results.map((r) => r.driver)).filter((s) => s.pitLaneTime != null)
-  const quickest = [...stops].sort((a, b) => a.pitLaneTime! - b.pitLaneTime!)[0]
-
-  const out: Stat[] = []
-  if (winner) out.push({ label: 'Vencedor', value: <>{bar(winner)}{winner.driver}</>, sub: winner.team })
-  if (fl)
-    out.push({
-      label: 'Volta mais rápida',
-      value: <span className="fastest">{formatLapTime(fl.lapTime)}</span>,
-      sub: <>{fl.driver} · volta {fl.lap}</>,
-    })
-  if (gained && gained.delta > 0)
-    out.push({
-      label: 'Maior recuperação',
-      value: <>{bar(gained.r)}{gained.r.driver} <span className="up">+{gained.delta}</span></>,
-      sub: `P${gained.r.gridPosition} → P${gained.r.position}`,
-    })
-  out.push({
-    label: 'Pit stops',
-    value: stops.length,
-    sub: quickest ? `mais rápido: ${quickest.driver} ${quickest.pitLaneTime!.toFixed(1)} s` : '—',
-  })
-  return out
-}
-
-function qualiStats(results: DriverResult[], laps: Lap[]): Stat[] {
-  const sorted = [...results].sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
-  const time = (r: DriverResult | undefined) => (r ? (r.q3 ?? r.q2 ?? r.q1 ?? null) : null)
-  const [pole, second] = sorted
-  const ranking = rankingByBestLap(laps, results.map((r) => r.driver))
-  const top = ranking.filter((r) => r.topSpeed != null).sort((a, b) => b.topSpeed! - a.topSpeed!)[0]
-  const out: Stat[] = []
-  if (pole) out.push({ label: 'Pole position', value: <>{bar(pole)}{pole.driver}</>, sub: formatLapTime(time(pole)) })
-  if (second && time(second) != null && time(pole) != null)
-    out.push({ label: '2º no grid', value: <>{bar(second)}{second.driver}</>, sub: formatGap(time(second)! - time(pole)!) })
-  if (top)
-    out.push({
-      label: 'Velocidade máxima',
-      value: `${top.topSpeed} km/h`,
-      sub: top.driver,
-    })
-  out.push({ label: 'Voltas anuladas', value: laps.filter((l) => l.deleted).length, sub: 'limites de pista e outras' })
-  return out
-}
-
-function practiceStats(results: DriverResult[], laps: Lap[]): Stat[] {
-  const by = new Map(results.map((r) => [r.driver, r]))
-  const ranking = rankingByBestLap(laps, results.map((r) => r.driver))
-  const first = ranking[0]
-  const most = [...ranking].sort((a, b) => b.laps - a.laps)[0]
-  const out: Stat[] = []
-  if (first?.best)
-    out.push({ label: 'Mais rápido', value: <>{bar(by.get(first.driver))}{first.driver}</>, sub: formatLapTime(first.best.lapTime) })
-  if (most) out.push({ label: 'Mais voltas', value: <>{bar(by.get(most.driver))}{most.driver}</>, sub: `${most.laps} voltas` })
-  out.push({ label: 'Voltas cronometradas', value: laps.filter((l) => l.lapTime != null).length, sub: 'todos os pilotos' })
-  return out
-}
-
-function Hero({ meta, results, laps }: { meta: SessionMeta; results: DriverResult[]; laps: Lap[] }) {
-  const isRace = meta.session === 'R' || meta.session === 'S'
-  const isQuali = meta.session === 'Q' || meta.session === 'SQ'
-  const stats = isRace ? raceStats(results, laps) : isQuali ? qualiStats(results, laps) : practiceStats(results, laps)
-  const lapCount = isRace ? totalLaps(laps) : 0
-  return (
-    <div className="hero">
-      <div className="hero-title">
-        <span className="kicker">
-          Rodada {meta.round} · {SESSION_LABEL[meta.session] ?? meta.sessionName}
-        </span>
-        <h1>{meta.eventName}</h1>
-        <p>
-          {meta.location}, {meta.country}
-          {meta.sessionDate && ` · ${new Date(meta.sessionDate).toLocaleDateString('pt-BR')}`}
-          {lapCount > 0 && ` · ${lapCount} voltas`}
-        </p>
-      </div>
-      <div className="hero-stats">
-        {stats.map((s) => (
-          <div key={s.label} className="stat">
-            <span className="stat-label">{s.label}</span>
-            <span className="stat-value">{s.value}</span>
-            <span className="stat-sub">{s.sub}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** Faixa com os pilotos em foco (aparece só quando há foco). */
-function FocusBar({
-  focus,
+/** Sem replay (treinos, classificação): direção de prova e clima da sessão inteira. */
+function StaticFeeds({
+  path,
+  laps,
   results,
+  focus,
   onToggle,
-  onClear,
 }: {
-  focus: string[]
+  path: string
+  laps: Lap[]
   results: DriverResult[]
+  focus: string[]
   onToggle: (d: string) => void
-  onClear: () => void
 }) {
-  const by = new Map(results.map((r) => [r.driver, r]))
+  const { data } = useAsync(() => Promise.all([loadRaceControl(path), loadWeather(path)]), [path])
+  const [rc, weather] = data ?? [null, null]
+  // relógio da sessão a partir da primeira volta registrada
+  const t0 = useMemo(() => Math.min(...laps.map((l) => l.startTime ?? Infinity)), [laps])
+  const clock = useCallback((t: number) => (Number.isFinite(t0) ? formatClock(t - t0) : formatClock(t)), [t0])
+  const messageTime = useCallback((m: RaceControlMessage) => clock(m.time), [clock])
+  const colors = useMemo(() => new Map(results.map((r) => [r.driver, r.teamColor])), [results])
   return (
-    <div className={`focus-bar ${focus.length ? 'on' : ''}`} aria-live="polite">
-      {focus.length ? (
-        <>
-          <span className="muted">Em foco</span>
-          {focus.map((d) => (
-            <button key={d} className="chip on" onClick={() => onToggle(d)} title="Tirar do foco">
-              <i style={{ background: by.get(d)?.teamColor ?? 'var(--muted)' }} />
-              {d} ✕
-            </button>
-          ))}
-          <button className="chip ghost" onClick={onClear}>
-            Limpar
-          </button>
-        </>
-      ) : (
-        <span className="muted">
-          Clique em um piloto (no mapa, na torre, no resultado ou nos gráficos) para destacá-lo em todo o painel. Dois
-          pilotos em foco são comparados na telemetria.
-        </span>
-      )}
-    </div>
+    <>
+      <Card title="Direção de prova" area="rc" className="rc-card">
+        {rc ? (
+          <RaceControlFeed messages={rc} count={null} formatTime={messageTime} focus={focus} onToggle={onToggle} teamColors={colors} />
+        ) : (
+          <p className="muted">Sem mensagens exportadas para esta sessão.</p>
+        )}
+      </Card>
+      <Card title="Clima na sessão" area="wx" className="weather-card">
+        {weather ? <WeatherPanel samples={weather} now={null} formatX={clock} /> : <p className="muted">Sem dados de clima.</p>}
+      </Card>
+    </>
   )
 }

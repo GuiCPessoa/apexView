@@ -24,6 +24,8 @@ interface Props {
   meta: SessionMeta
   results: DriverResult[]
   laps: Lap[]
+  /** Área na grade da tela Sessões (sem ela, ocupa a largura toda). */
+  area?: string
 }
 
 const TIE_COLOR = 'var(--tie)'
@@ -31,7 +33,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
 const seconds = (x: number) => x.toFixed(3).replace('.', ',')
 
 /** Mini setores dominantes: a volta mais rápida de cada piloto, trecho a trecho, pintada no mapa. */
-export default function MiniSectorsPanel({ path, meta, results, laps }: Props) {
+export default function MiniSectorsPanel({ path, meta, results, laps, area }: Props) {
   const available = meta.telemetry
   // começa com os dois mais rápidos; o que a pessoa mudar fica guardado para esta sessão
   // (sessionStorage), e volta igual depois de trocar de tela
@@ -96,7 +98,8 @@ export default function MiniSectorsPanel({ path, meta, results, laps }: Props) {
   return (
     <Card
       title="Mini setores"
-      span={12}
+      span={area ? undefined : 12}
+      area={area}
       id="minisectors"
       aside={
         <>

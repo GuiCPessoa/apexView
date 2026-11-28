@@ -5,6 +5,7 @@ import { chartTheme, lapBandsPlugin } from '../lib/chart'
 import { formatLapTime, formatPoints } from '../lib/data'
 import { dimmed } from '../lib/focus'
 import { gapsByLap, positionsByLap, stintsOf, type PitStop, type RaceDriver } from '../lib/race'
+import { compoundsUsed, finishes } from '../lib/sessionSummary'
 import { COMPOUND } from '../lib/tyres'
 import type { DriverResult, Lap } from '../types/data'
 
@@ -47,6 +48,7 @@ export function RaceResults({
   }, [laps])
   const fastest = Math.min(...bestLaps.values())
   const sorted = [...results].sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
+  const finish = useMemo(() => finishes(laps, results), [laps, results])
 
   return (
     <div className="table-wrap">
@@ -58,7 +60,9 @@ export function RaceResults({
             <th className="num" title="Posições ganhas ou perdidas desde o grid">
               Grid
             </th>
+            <th className="num">Diferença</th>
             <th className="num hide-sm">Melhor volta</th>
+            <th className="hide-sm">Pneus</th>
             <th className="num">Pts</th>
           </tr>
         </thead>
@@ -84,7 +88,15 @@ export function RaceResults({
                 <td className={`num delta ${gained == null ? '' : gained > 0 ? 'up' : gained < 0 ? 'down' : ''}`}>
                   {r.gridPosition === 0 ? 'Pit' : gained == null ? '—' : gained > 0 ? `▲${gained}` : gained < 0 ? `▼${-gained}` : '='}
                 </td>
+                <td className="num mono muted">{finish.get(r.driver)?.label ?? '—'}</td>
                 <td className={`num mono hide-sm ${best === fastest ? 'fastest' : ''}`}>{formatLapTime(best)}</td>
+                <td className="hide-sm">
+                  <span className="ss-tyres">
+                    {compoundsUsed(laps, r.driver).map((c, i) => (
+                      <TyreTag key={i} compound={c} />
+                    ))}
+                  </span>
+                </td>
                 <td className="num points">{r.points ? formatPoints(r.points) : ''}</td>
               </tr>
             )
