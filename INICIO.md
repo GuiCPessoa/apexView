@@ -117,6 +117,15 @@ Temporadas inteiras (calendário, classificação e todas as corridas já disput
 
 > **Login F1 TV:** se o backend do ao vivo estiver ligado, entre pelo botão **Entrar com a F1 TV** da aba Ao vivo: o token vale também para o pipeline. Sem isso, na primeira execução o FastF1 pede o e-mail e a senha da conta F1 TV no terminal. Rode o script você mesmo num terminal interativo para isso. O token fica em `~/Library/Application Support/fastf1/f1auth_token.json` (fora do repositório) e é reutilizado até expirar. Depois disso é preciso entrar de novo. Nunca coloque `F1_USERNAME` ou `F1_PASSWORD` em arquivos versionados.
 
+#### Publicação automática na nuvem (GitHub Actions)
+Depois de cada sessão, os dados sobem sozinhos, sem computador ligado. O workflow `.github/workflows/publish-data.yml` roda a cada 30 min, de quinta a segunda (UTC), e executa `python auto_publish.py --ci`: exporta o que acabou, commita só `data/` e faz push para o `main`, e a Vercel publica o site. O GitHub Actions é gratuito porque o repositório é público.
+
+- **Login F1 TV:** fica nos Secrets do repositório, `F1_USERNAME` e `F1_PASSWORD` (Settings › Secrets and variables › Actions). O FastF1 entra sozinho com eles a cada execução. Nunca coloque essas credenciais em arquivos.
+- **Rodar na mão:** aba Actions › "Publicar dados das sessões" › Run workflow.
+- **Avisos:** se o login, uma exportação ou o push falhar, a execução fica vermelha e o GitHub manda e-mail.
+- **Fora de temporada:** o GitHub desliga agendamentos de repositórios públicos sem atividade por 60 dias. Antes da 1ª corrida do ano, confira na aba Actions se o workflow está ativo (botão "Enable workflow").
+- A publicação pelo Mac (abaixo) continua funcionando como reserva. Se as duas exportarem a mesma sessão, a segunda percebe e não sobe nada.
+
 #### Publicação automática (macOS)
 Depois de cada sessão (treinos, classificação sprint, sprint, classificação e corrida), os dados sobem sozinhos para o site. Para ligar, rode uma vez:
 

@@ -25,7 +25,8 @@ Leia `INICIO.md` para o guia completo (arquitetura, setup, roadmap e riscos).
 
 ## Comandos
 - Pipeline: `cd pipeline && source .venv/bin/activate` (Windows: `.venv\Scripts\activate`), depois `python export_session.py 2024 Monza R` (sessão, exige login F1 TV) ou `python export_standings.py 2026` (calendário e classificação) ou `python export_season.py 2024 2025 2026` (temporadas inteiras, só corridas)
-- Publicação automática (macOS): `cd pipeline && ./install_auto_publish.sh` liga o `auto_publish.py` a cada 30 min. Ele exporta cada sessão que acabou, commita só `data/` e faz push para o `main`, a partir da pasta `../apexView-publish`. Log em `~/Library/Logs/apexView/auto_publish.log`
+- Publicação automática na nuvem: `.github/workflows/publish-data.yml` (GitHub Actions, a cada 30 min de quinta a segunda) roda `auto_publish.py --ci` com o login F1 TV nos Secrets `F1_USERNAME`/`F1_PASSWORD`
+- Publicação automática (macOS, reserva): `cd pipeline && ./install_auto_publish.sh` liga o `auto_publish.py` a cada 30 min. Ele exporta cada sessão que acabou, commita só `data/` e faz push para o `main`, a partir da pasta `../apexView-publish`. Log em `~/Library/Logs/apexView/auto_publish.log`
 - Frontend: `cd web && npm install && npm run dev`
 - Ao vivo: `cd live && source .venv/bin/activate`, depois `python server.py` (automático: ao vivo no horário das sessões do `calendar.json`; fora delas, o site escolhe a sessão a simular). Forçar: `python server.py live` ou `python server.py replay [ARQUIVO]`
 - Testes do pipeline: `cd pipeline && pytest`; do ao vivo: `cd live && pytest`

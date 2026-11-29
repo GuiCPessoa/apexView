@@ -1,0 +1,63 @@
+# Publica os dados de cada sessão de F1 que acabou (treinos, sprint, classificação e corrida),
+# sem depender de computador ligado. A cada 30 min de quinta a segunda (UTC), roda
+# pipeline/auto_publish.py --ci: exporta o que falta, commita só data/ e faz push para o main;
+# a Vercel publica o site sozinha. Se algo travar (login, exportação, push), a execução fica
+# vermelha e o GitHub avisa por e-mail.
+#
+# Precisa dos Secrets F1_USERNAME e F1_PASSWORD (conta F1 TV), em Settings › Secrets and
+# variables › Actions. Rodar na mão: aba Actions › "Publicar dados das sessões" › Run workflow.
+name: Publicar dados das sessões
+
+on:
+  schedule:
+    - cron: '7,37 * * * 4,5,6,0,1'
+  workflow_dispatch:
+    inputs:
+      verificar_login:
+        description: Testar o login F1 TV antes de publicar
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Instalar o pipeline
+        run: pip install -r pipeline/requirements.txt
+
+      # tentativas por sessão e avisos já dados (arquivo pequeno, de uma execução para a outra)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.apexview
+          key: apexview-state-${{ github.run_id }}
+          restore-keys: apexview-state-
+
+      - name: Publicar o que já acabou
+        working-directory: pipeline
+        env:
+          F1_USERNAME: ${{ secrets.F1_USERNAME }}
+          F1_PASSWORD: ${{ secrets.F1_PASSWORD }}
+          APEXVIEW_STATE: /home/runner/.apexview/state.json
+          GIT_AUTHOR_NAME: apexView (publicação automática)
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: apexView (publicação automática)
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: python auto_publish.py --ci ${{ inputs.verificar_login && '--check-login' || '' }}

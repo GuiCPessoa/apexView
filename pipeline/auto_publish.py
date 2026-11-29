@@ -1,7 +1,7 @@
 """Publica sozinho os dados de cada sessão que acabou (treinos, sprint, classificação e corrida).
 
-Roda de tempos em tempos pelo agendador do macOS (ver install_auto_publish.sh), sempre no
-checkout de publicação (uma pasta só da automação, com HEAD solto em origin/main):
+Roda de tempos em tempos na nuvem (GitHub Actions, .github/workflows/publish-data.yml, com --ci) ou
+pelo agendador do macOS (install_auto_publish.sh), no checkout de publicação (HEAD solto em origin/main):
 
     1. atualiza o checkout com origin/main;
     2. procura no calendar.json as sessões que já acabaram e ainda não têm dados;
@@ -9,13 +9,14 @@ checkout de publicação (uma pasta só da automação, com HEAD solto em origin
     4. faz o commit só de data/ e o push para o main (a Vercel publica o site sozinha).
 
 Corridas e sprints são exportadas de novo uma vez, horas depois, para pegar as punições.
-Só olha os últimos dias (não refaz a temporada inteira). Precisa do login F1 TV válido:
-se o token venceu, avisa por notificação e espera o login (botão "Entrar com a F1 TV", aba Ao vivo).
+Só olha os últimos dias (não refaz a temporada inteira). Precisa do login F1 TV: um token válido do
+FastF1 ou, na nuvem, F1_USERNAME e F1_PASSWORD no ambiente (Secrets do GitHub), com que o FastF1 entra sozinho.
 
 Uso:
     python auto_publish.py              # o que o agendador roda
     python auto_publish.py --dry-run    # só mostra o que faria
     python auto_publish.py --no-git     # exporta sem mexer no git (checkout de desenvolvimento)
+    python auto_publish.py --ci         # GitHub Actions: checkout novo no main, login pelos Secrets
 """
 
 from __future__ import annotations
@@ -41,8 +42,21 @@ FINAL_CODES = {"R", "S"}
 WINDOW = timedelta(days=3)  # só sessões que acabaram há menos que isso
 MAX_ATTEMPTS = 8  # tentativas por sessão antes de desistir e avisar
 EXPORT_TIMEOUT_S = 45 * 60
-TOKEN_FILE = Path.home() / "Library" / "Application Support" / "fastf1" / "f1auth_token.json"
-STATE_FILE = CACHE_DIR / "auto_publish_state.json"
+
+
+def _token_file() -> Path:
+    """Arquivo do token do FastF1 (mesmo lugar que o FastF1 usa em cada sistema)."""
+    try:
+        import platformdirs
+
+        return Path(platformdirs.user_data_dir("fastf1")) / "f1auth_token.json"
+    except ImportError:  # pragma: no cover - o platformdirs vem com o FastF1
+        return Path.home() / "Library" / "Application Support" / "fastf1" / "f1auth_token.json"
+
+
+TOKEN_FILE = _token_file()
+# tentativas e avisos já dados; na nuvem fica fora do cache do FastF1 (APEXVIEW_STATE), que não é guardado
+STATE_FILE = Path(os.environ.get("APEXVIEW_STATE") or CACHE_DIR / "auto_publish_state.json")
 LOCK_FILE = CACHE_DIR / "auto_publish.lock"
 
 SESSION_LABEL = {
@@ -155,7 +169,7 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
-    STATE_FILE.parent.mkdir(exist_ok=True)
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=1))
 
 
@@ -218,7 +232,8 @@ def discard_session(repo: Path, year: int, d: Due) -> None:
         git(repo, "clean", "-fdq", "--", rel, check=False)
 
 
-def publish(repo: Path, message: str) -> str:
+def publish(repo: Path, message: str) -> str | None:
+    """Commita data/ e sobe para o main. None: outro publicador (nuvem ou Mac) já subiu os mesmos dados."""
     git(repo, "add", "--", "data")
     git(repo, "commit", "-q", "-m", message)
     for attempt in range(3):
@@ -226,7 +241,11 @@ def publish(repo: Path, message: str) -> str:
             break
         # alguém subiu algo no meio: traz e reaplica o commit de dados por cima
         git(repo, "fetch", "-q", "origin", "main")
-        git(repo, "rebase", "-q", "origin/main")
+        if git(repo, "rebase", "-q", "origin/main", check=False).returncode != 0:
+            # conflito em data/: a mesma sessão já foi publicada pelo outro lado; fica a versão de lá
+            git(repo, "rebase", "--abort", check=False)
+            git(repo, "reset", "-q", "--hard", "origin/main")
+            return None
     else:
         raise RuntimeError("push recusado três vezes")
     sha = git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
@@ -247,6 +266,25 @@ def update_main_checkout(repo: Path) -> None:
 
 
 # ---------- Exportação ----------
+
+
+def has_credentials() -> bool:
+    return bool(os.environ.get("F1_USERNAME") and os.environ.get("F1_PASSWORD"))
+
+
+def login_check() -> tuple[bool, str]:
+    """Entra na conta F1 TV com F1_USERNAME e F1_PASSWORD (o FastF1 guarda o token para as exportações)."""
+    code = "from fastf1.internals.f1account import get_token; get_token(); print('OK: login F1 TV')"
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", code], cwd=PIPELINE_DIR, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120
+        )
+    except subprocess.TimeoutExpired:
+        return False, "o login passou de 2 min"
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["sem saída"]
+        return False, tail[0]
+    return True, "ok"
 
 
 def run_script(*args: str) -> tuple[bool, str]:
@@ -272,7 +310,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="só mostra o que faria")
     parser.add_argument("--no-git", action="store_true", help="exporta sem sincronizar, commitar nem subir")
+    parser.add_argument("--ci", action="store_true", help="nuvem: checkout novo no main (sem sincronizar) e erro visível")
+    parser.add_argument("--check-login", action="store_true", help="testa o login F1 TV (F1_USERNAME/F1_PASSWORD) antes de tudo")
     args = parser.parse_args()
+    if args.check_login:
+        ok, info = login_check() if has_credentials() else (False, "F1_USERNAME e F1_PASSWORD não estão definidos")
+        print(f"Login F1 TV: {'ok' if ok else 'FALHOU: ' + info}", flush=True)
+        if not ok:
+            sys.exit(1)
+    problems: list[str] = []  # na nuvem, deixam a execução vermelha (o GitHub avisa por e-mail)
 
     CACHE_DIR.mkdir(exist_ok=True)
     lock = open(LOCK_FILE, "w")
@@ -287,7 +333,7 @@ def main() -> None:
     use_git = not (args.dry_run or args.no_git)
     state = load_state()
     try:
-        if use_git:
+        if use_git and not args.ci:
             sync_checkout(repo)
     except RuntimeError as exc:
         notify_once(state, "git", f"Publicação automática parada: {exc}")
@@ -314,7 +360,14 @@ def main() -> None:
         return
 
     hours = token_hours_left()
-    if any(plan.values()) and hours <= 0:
+    if any(plan.values()) and hours <= 0 and has_credentials():
+        ok, info = login_check()
+        print(f"   login F1 TV: {'ok' if ok else 'FALHOU ' + info}", flush=True)
+        if not ok:
+            problems.append(f"login F1 TV falhou: {info}")
+            plan = {y: [] for y in years}
+    elif any(plan.values()) and hours <= 0:
+        problems.append("sem token F1 TV válido nem F1_USERNAME/F1_PASSWORD")
         notify_once(
             state,
             "token",
@@ -338,6 +391,7 @@ def main() -> None:
                 discard_session(repo, y, d)
             n = attempts[f"{y}-{d.key}"] = attempts.get(f"{y}-{d.key}", 0) + 1
             if n >= MAX_ATTEMPTS:
+                problems.append(f"{d.key}: {n} tentativas, {info}")
                 notify(f"Desisti de {SESSION_LABEL.get(d.code, d.code)} de {d.locality} depois de {n} tentativas: {info}")
         did_standings = False
         if standings[y]:
@@ -356,6 +410,9 @@ def main() -> None:
     if not use_git:
         return
     if not messages:
+        if args.ci and problems:
+            print("PROBLEMAS: " + "; ".join(problems))
+            sys.exit(1)
         # nada novo de verdade: limpa o que sobrou para a próxima rodada achar o checkout limpo
         git(repo, "checkout", "-q", "HEAD", "--", "data", check=False)
         git(repo, "clean", "-fdq", "--", "data", check=False)
@@ -369,8 +426,14 @@ def main() -> None:
         save_state(state)
         sys.exit(1)
     title = message.splitlines()[0].removeprefix("Dados: ")
-    print(f"   publicado: {sha} {title}")
-    notify(f"No ar em ~1 min: {title}")
+    if sha is None:
+        print(f"   já publicado por outro lado: {title}")
+    else:
+        print(f"   publicado: {sha} {title}")
+        notify(f"No ar em ~1 min: {title}")
+    if args.ci and problems:
+        print("PROBLEMAS: " + "; ".join(problems))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
