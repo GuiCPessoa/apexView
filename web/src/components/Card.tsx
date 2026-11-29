@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { HelpButton } from '../guide/help'
 
 interface Props {
   title: string
@@ -10,11 +11,13 @@ interface Props {
   area?: string
   id?: string
   className?: string
+  /** tema do Guia aberto pelo botão "?" ao lado do título */
+  help?: string
   children: ReactNode
 }
 
 /** Cartão do painel da sessão. */
-export default function Card({ title, aside, span, area, id, className, children }: Props) {
+export default function Card({ title, aside, span, area, id, className, help, children }: Props) {
   return (
     <section
       id={id}
@@ -22,7 +25,10 @@ export default function Card({ title, aside, span, area, id, className, children
       style={area ? { gridArea: area } : undefined}
     >
       <header className="card-head">
-        <h2>{title}</h2>
+        <h2>
+          {title}
+          {help && <HelpButton topic={help} />}
+        </h2>
         {aside && <div className="card-aside">{aside}</div>}
       </header>
       {children}

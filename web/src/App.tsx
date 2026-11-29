@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import logoIcon from './assets/logo-icon.png'
+import GuideHost from './guide/GuideHost'
 import { loadIndex } from './lib/data'
 import { useOnlineCount } from './lib/presence'
 import { lastSessionPath, routeHref, useAsync, useRoute, type Route } from './lib/route'
@@ -10,11 +11,13 @@ const views = {
   calendar: () => import('./views/CalendarView'),
   session: () => import('./views/SessionView'),
   live: () => import('./views/LiveView'),
+  guide: () => import('./views/GuideView'),
 }
 const StandingsView = lazy(views.standings)
 const CalendarView = lazy(views.calendar)
 const SessionView = lazy(views.session)
 const LiveView = lazy(views.live)
+const GuideView = lazy(views.guide)
 
 /** Com o navegador ocioso, baixa as outras telas para a troca de aba ser imediata. */
 function usePreloadViews() {
@@ -34,6 +37,7 @@ const TABS: { view: Route['view']; label: string }[] = [
   { view: 'calendar', label: 'Calendário' },
   { view: 'session', label: 'Sessões' },
   { view: 'live', label: 'Ao vivo' },
+  { view: 'guide', label: 'Guia' },
 ]
 
 /**
@@ -43,6 +47,7 @@ const TABS: { view: Route['view']; label: string }[] = [
 function tabRoute(view: Route['view'], route: Route, year: number | null, session: string | null): Route {
   if (view === 'session') return { view: 'session', path: route.view === 'session' ? route.path : session }
   if (view === 'live') return { view: 'live' }
+  if (view === 'guide') return { view: 'guide', topic: null }
   return { view, year: route.view === 'standings' || route.view === 'calendar' ? year : null }
 }
 
@@ -115,7 +120,10 @@ export default function App() {
           {index && route.view === 'standings' && year && <StandingsView year={year} index={index} />}
           {index && route.view === 'calendar' && year && <CalendarView year={year} index={index} />}
           {route.view === 'live' && <LiveView index={index} />}
-          {index && route.view === 'session' && <SessionView path={route.path} tab={route.tab ?? 'results'} index={index} />}
+          {index && route.view === 'session' && (
+            <SessionView path={route.path} tab={route.tab ?? 'results'} focus={route.focus} index={index} />
+          )}
+          {route.view === 'guide' && <GuideView topic={route.topic} />}
         </Suspense>
         {index && (route.view === 'standings' || route.view === 'calendar') && !year && (
           <p className="notice">
@@ -123,6 +131,7 @@ export default function App() {
           </p>
         )}
       </main>
+      <GuideHost />
     </>
   )
 }

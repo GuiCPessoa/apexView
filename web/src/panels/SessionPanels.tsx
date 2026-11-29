@@ -258,7 +258,7 @@ export function SessionDuel({
   const title = isRace ? 'Duelo na corrida' : 'Duelo na melhor volta'
   if (!a || !b) {
     return (
-      <Box title={title} className="ss-duel">
+      <Box title={title} className="ss-duel" id="duel" help="ultrapassagem">
         <p className="muted">Escolha dois pilotos para comparar.</p>
       </Box>
     )
@@ -328,7 +328,7 @@ export function SessionDuel({
   }
 
   return (
-    <Box title={title} className="ss-duel">
+    <Box title={title} className="ss-duel" id="duel" help="ultrapassagem">
       <div className="duel-vs">
         <span style={{ color: ca }}>
           {a} <em>{label(a)}</em>
@@ -443,7 +443,7 @@ export function Highlights({ kind, results, laps }: { kind: SessionKind; results
     [kind, results, laps],
   )
   return (
-    <Box title="Destaques" className="ss-hl">
+    <Box title="Destaques" className="ss-hl" id="highlights" help="numeros">
       <div className="ss-hl-grid">
         {stats.map((s) => (
           <div key={s.label}>

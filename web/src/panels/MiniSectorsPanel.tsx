@@ -98,6 +98,7 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
   return (
     <Card
       title="Mini setores"
+      help="telemetria"
       span={area ? undefined : 12}
       area={area}
       id="minisectors"

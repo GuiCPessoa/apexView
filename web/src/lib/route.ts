@@ -4,15 +4,41 @@ import { useEffect, useState } from 'react'
 export type Route =
   | { view: 'standings'; year: number | null }
   | { view: 'calendar'; year: number | null }
-  | { view: 'session'; path: string | null; tab?: SessionTab }
+  | { view: 'session'; path: string | null; tab?: SessionTab; focus?: string[] }
   | { view: 'live' }
+  /** Guia: `topic` abre a explicação de um tema por cima do início; 'volante' é a página do volante. */
+  | { view: 'guide'; topic: string | null }
 
-export type SessionTab = 'results' | 'race' | 'laps' | 'replay' | 'telemetry'
+export type SessionTab =
+  | 'results'
+  | 'race'
+  | 'laps'
+  | 'replay'
+  | 'telemetry'
+  | 'strategy'
+  | 'pits'
+  | 'duel'
+  | 'highlights'
 
-const TAB_SLUG: Record<SessionTab, string> = { results: '', race: 'corrida', laps: 'voltas', replay: 'replay', telemetry: 'telemetria' }
+const TAB_SLUG: Record<SessionTab, string> = {
+  results: '',
+  race: 'corrida',
+  laps: 'voltas',
+  replay: 'replay',
+  telemetry: 'telemetria',
+  strategy: 'estrategia',
+  pits: 'pit-stops',
+  duel: 'duelo',
+  highlights: 'destaques',
+}
+
+const DRIVER = /^[A-Z]{3}$/
 
 export function parseRoute(hash: string): Route {
-  const [view, ...rest] = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  // pilotos em foco no fim do link: #/sessao/.../corrida?foco=VER,NOR
+  const [pathPart, query = ''] = hash.replace(/^#\/?/, '').split('?')
+  const focus = (new URLSearchParams(query).get('foco') ?? '').split(',').filter((d) => DRIVER.test(d))
+  const [view, ...rest] = pathPart.split('/').filter(Boolean)
   const year = rest[0] && /^\d{4}$/.test(rest[0]) ? Number(rest[0]) : null
   switch (view) {
     case 'calendario':
@@ -24,7 +50,10 @@ export function parseRoute(hash: string): Route {
         view: 'session',
         path: rest.length >= 3 ? rest.slice(0, 3).join('/') : null,
         tab: (Object.entries(TAB_SLUG).find(([, slug]) => slug && slug === rest[3])?.[0] as SessionTab) ?? 'results',
+        ...(focus.length ? { focus } : {}),
       }
+    case 'guia':
+      return { view: 'guide', topic: rest[0] && /^[a-z0-9-]+$/.test(rest[0]) ? rest[0] : null }
     default:
       return { view: 'standings', year }
   }
@@ -39,8 +68,13 @@ export function routeHref(route: Route): string {
       return `#/calendario${route.year ? `/${route.year}` : ''}`
     case 'live':
       return '#/ao-vivo'
-    case 'session':
-      return `#/sessao${route.path ? `/${route.path}` : ''}${route.path && route.tab && route.tab !== 'results' ? `/${TAB_SLUG[route.tab]}` : ''}`
+    case 'session': {
+      const tab = route.path && route.tab && route.tab !== 'results' ? `/${TAB_SLUG[route.tab]}` : ''
+      const focus = route.path && route.focus?.length ? `?foco=${route.focus.join(',')}` : ''
+      return `#/sessao${route.path ? `/${route.path}` : ''}${tab}${focus}`
+    }
+    case 'guide':
+      return `#/guia${route.topic ? `/${route.topic}` : ''}`
   }
 }
 
@@ -97,9 +131,14 @@ export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash))
   useEffect(() => rememberSession(route), [route])
   useEffect(() => {
+    let current = parseRoute(window.location.hash)
     const onChange = () => {
-      setRoute(parseRoute(window.location.hash))
-      window.scrollTo(0, 0)
+      const next = parseRoute(window.location.hash)
+      // abrir e fechar uma explicação do Guia não muda de tela: a página fica onde estava
+      const sameGuide = current.view === 'guide' && next.view === 'guide' && current.topic !== 'volante' && next.topic !== 'volante'
+      current = next
+      setRoute(next)
+      if (!sameGuide) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)

@@ -1,4 +1,5 @@
 import { memo, useMemo, type ReactNode } from 'react'
+import { HelpButton } from '../guide/help'
 import { formatLapTime } from '../lib/data'
 import { winner } from '../lib/duel'
 import { dimmed } from '../lib/focus'
@@ -32,17 +33,25 @@ export function Box({
   title,
   aside,
   className = '',
+  id,
+  help,
   children,
 }: {
   title: ReactNode
   aside?: ReactNode
   className?: string
+  id?: string
+  /** tema do Guia aberto pelo botão "?" ao lado do título */
+  help?: string
   children: ReactNode
 }) {
   return (
-    <section className={`lv-box ${className}`}>
+    <section id={id} className={`lv-box ${className}`}>
       <header className="lv-hd">
-        <h3>{title}</h3>
+        <h3>
+          {title}
+          {help && <HelpButton topic={help} />}
+        </h3>
         {aside != null && <span className="lv-aside">{aside}</span>}
       </header>
       {children}
@@ -327,7 +336,7 @@ export function DuelBox({
   }
   const s3 = (v: number) => v.toFixed(3)
   return (
-    <Box title="Duelo" className="lv-duel" aside={isRace ? 'na pista' : 'na melhor volta'}>
+    <Box title="Duelo" className="lv-duel" help="ultrapassagem" aside={isRace ? 'na pista' : 'na melhor volta'}>
       <div className="duel-vs">
         <span style={{ color: ca }}>
           {a.driver} <em>P{a.position ?? '—'}</em>

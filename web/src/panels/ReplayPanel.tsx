@@ -325,6 +325,7 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
       {data.raceControl && (
         <Card
           title="Direção de prova"
+          help="bandeiras"
           span={grid ? undefined : 8}
           area={grid ? 'rc' : undefined}
           className="rc-card"

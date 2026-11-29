@@ -112,7 +112,7 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
   const id = compact ? undefined : 'telemetry'
   if (available.length === 0) {
     return (
-      <Card title={title} span={span} area={area} id={id} className={compact ? 'tele-compact' : undefined}>
+      <Card title={title} span={span} area={area} id={id} className={compact ? 'tele-compact' : undefined} help="telemetria">
         <p className="muted">Esta sessão não tem telemetria exportada.</p>
       </Card>
     )
@@ -134,6 +134,7 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
         title={title}
         area={area}
         className="tele-compact"
+        help="telemetria"
         aside={
           <>
             {tag(driverA, colorA, lapInfoA)}
@@ -174,6 +175,7 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
       span={span}
       area={area}
       id={id}
+      help="telemetria"
       aside={<span className="muted">{driverB ? 'clique em dois pilotos para comparar' : 'só um piloto · escolha B para comparar'}</span>}
     >
       {error && <p className="notice error">{error}</p>}

@@ -8,6 +8,22 @@ function memoryStore(): KeyValueStore & { data: Map<string, string> } {
 
 const all = () => true
 
+describe('Guia e links com foco', () => {
+  it('lê e escreve as rotas do Guia', () => {
+    expect(parseRoute('#/guia')).toEqual({ view: 'guide', topic: null })
+    expect(parseRoute('#/guia/pit-stop')).toEqual({ view: 'guide', topic: 'pit-stop' })
+    expect(parseRoute('#/guia/<script>')).toEqual({ view: 'guide', topic: null })
+    expect(routeHref({ view: 'guide', topic: 'volante' })).toBe('#/guia/volante')
+  })
+
+  it('leva os pilotos em foco e as novas âncoras da sessão', () => {
+    const route = parseRoute('#/sessao/2026/21-las-vegas/R/estrategia?foco=VER,NOR,xx')
+    expect(route).toEqual({ view: 'session', path: '2026/21-las-vegas/R', tab: 'strategy', focus: ['VER', 'NOR'] })
+    expect(routeHref(route)).toBe('#/sessao/2026/21-las-vegas/R/estrategia?foco=VER,NOR')
+    expect(routeHref({ view: 'session', path: '2026/21-las-vegas/Q', tab: 'highlights' })).toBe('#/sessao/2026/21-las-vegas/Q/destaques')
+  })
+})
+
 describe('parseRoute / routeHref', () => {
   it('lê e monta a rota de uma sessão', () => {
     const route = parseRoute('#/sessao/2026/monaco/Q/telemetria')

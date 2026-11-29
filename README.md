@@ -47,6 +47,7 @@ Abra **https://apexview-peach.vercel.app** no computador ou no celular. Não pre
   - **Telemetria:** compare a volta de dois pilotos (velocidade, acelerador, freio, marcha e diferença).
   - **Mini setores:** veja quem foi mais rápido em cada trecho da volta.
 - **Clique num piloto** em qualquer lugar para destacá-lo em todos os cartões.
+- **Guia:** entenda a F1 com explicações animadas (pneus, pit stop, safety car, telemetria…) e explore os botões de um volante de verdade. O **?** ao lado dos gráficos abre a explicação do tema.
 
 📱 No celular, use **Adicionar à tela de início** para ter o apexView como um app.
 

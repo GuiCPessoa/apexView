@@ -25,9 +25,24 @@ const TAB_ANCHOR: Partial<Record<SessionTab, string>> = {
   laps: 'sectors',
   replay: 'replay',
   telemetry: 'telemetry',
+  strategy: 'strategy',
+  pits: 'pits',
+  duel: 'duel',
+  highlights: 'highlights',
 }
 
-export default function SessionView({ path, tab, index }: { path: string | null; tab: SessionTab; index: DataIndex }) {
+export default function SessionView({
+  path,
+  tab,
+  focus,
+  index,
+}: {
+  path: string | null
+  tab: SessionTab
+  /** pilotos em foco vindos do link (ex.: "Na prática" do Guia) */
+  focus?: string[]
+  index: DataIndex
+}) {
   const sessions = index.sessions
   const current = path ?? defaultSession(sessions)?.path ?? null
   const entry = sessions.find((s) => s.path === current) ?? null
@@ -56,7 +71,17 @@ export default function SessionView({ path, tab, index }: { path: string | null;
       {error && <p className="notice error">{error}</p>}
       {known && !data && !error && <p className="notice">Carregando…</p>}
       {ready && (
-        <Dashboard key={current} path={current} meta={meta} results={results} laps={laps} tab={tab} index={index} entry={entry} />
+        <Dashboard
+          key={`${current}?${focus?.join(',') ?? ''}`}
+          path={current}
+          meta={meta}
+          results={results}
+          laps={laps}
+          tab={tab}
+          focus={focus}
+          index={index}
+          entry={entry}
+        />
       )}
     </section>
   )
@@ -78,6 +103,7 @@ interface DashboardProps {
   tab: SessionTab
   index: DataIndex
   entry: SessionIndexEntry
+  focus?: string[]
 }
 
 /** Primeiros colocados (ou mais rápidos, nos treinos): os dois começam em foco. */
@@ -95,8 +121,11 @@ function initialFocus(meta: SessionMeta, results: DriverResult[], laps: Lap[]): 
  * destaques, telemetria e direção de prova no topo; as análises da sessão embaixo.
  * Todos os blocos compartilham os pilotos em foco e a volta do replay.
  */
-function Dashboard({ path, meta, results, laps, tab, index, entry }: DashboardProps) {
-  const [focus, setFocus] = useState<string[]>(() => initialFocus(meta, results, laps))
+function Dashboard({ path, meta, results, laps, tab, index, entry, focus: linkFocus }: DashboardProps) {
+  const [focus, setFocus] = useState<string[]>(() => {
+    const known = (linkFocus ?? []).filter((d) => results.some((r) => r.driver === d))
+    return known.length ? known.slice(0, 2) : initialFocus(meta, results, laps)
+  })
   const [cursorLap, setCursorLap] = useState<number | null>(null)
   const onToggle = useCallback((d: string) => setFocus((f) => toggleFocus(f, d)), [])
   const facts = useSessionFacts(meta, results, laps)
@@ -105,7 +134,10 @@ function Dashboard({ path, meta, results, laps, tab, index, entry }: DashboardPr
 
   useEffect(() => {
     const anchor = TAB_ANCHOR[tab]
-    if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'start' })
+    if (!anchor) return
+    // espera os cartões carregados de forma assíncrona (replay, telemetria) entrarem na página
+    const id = setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400)
+    return () => clearTimeout(id)
   }, [tab])
 
   // os cartões A e B: os pilotos em foco, completados pelos primeiros
@@ -123,7 +155,13 @@ function Dashboard({ path, meta, results, laps, tab, index, entry }: DashboardPr
         <SessionBox meta={meta} index={index} entry={entry} laps={laps} />
         <SessionDriverCard driver={a} slot="A" color={ca} facts={facts} />
         <SessionDriverCard driver={b} slot="B" color={cb} facts={facts} />
-        <Card title={resultTitle} area="res" className="results-card ss-res" aside={<span className="muted">clique para pôr em foco</span>}>
+        <Card
+          title={resultTitle}
+          area="res"
+          className="results-card ss-res"
+          help={facts.kind === 'quali' ? 'fim-de-semana' : undefined}
+          aside={<span className="muted">clique para pôr em foco</span>}
+        >
           <div className="lv-scroll">
             {isRace ? (
               <RaceResults results={results} laps={laps} focus={focus} onToggle={onToggle} />
@@ -156,7 +194,7 @@ function Dashboard({ path, meta, results, laps, tab, index, entry }: DashboardPr
             <Card title="Evolução da sessão" area="evo">
               <EvolutionChart meta={meta} results={results} laps={laps} focus={focus} />
             </Card>
-            <Card title="Melhores voltas e setores" area="sec" id="sectors">
+            <Card title="Melhores voltas e setores" area="sec" id="sectors" help="telemetria">
               <SectorsTable results={results} laps={laps} focus={focus} onToggle={onToggle} />
             </Card>
           </>
@@ -203,18 +241,18 @@ function RaceAnalysis({
   const focusProps = { focus, onToggle }
   return (
     <>
-      <Card title="Posições volta a volta" area="pos" id="positions">
+      <Card title="Posições volta a volta" area="pos" id="positions" help="bandeiras">
         <PositionsChart drivers={drivers} results={results} laps={laps} n={n} bands={bands} cursorLap={cursorLap} {...focusProps} />
       </Card>
-      <Card title="Pit stops" area="pits" className="ss-pits" aside={<span className="muted">{stops.filter((s) => s.pitLaneTime != null).length} paradas</span>}>
+      <Card title="Pit stops" area="pits" id="pits" className="ss-pits" help="pit-stop" aside={<span className="muted">{stops.filter((s) => s.pitLaneTime != null).length} paradas</span>}>
         <div className="lv-scroll">
           <PitTable stops={stops} drivers={drivers} {...focusProps} />
         </div>
       </Card>
-      <Card title="Estratégia de pneus" area="strat">
+      <Card title="Estratégia de pneus" area="strat" id="strategy" help="pneus">
         <Strategy drivers={drivers} laps={laps} n={n} cursorLap={cursorLap} {...focusProps} />
       </Card>
-      <Card title="Diferença para o líder" area="gaps">
+      <Card title="Diferença para o líder" area="gaps" help="telemetria">
         <GapsChart drivers={drivers} laps={laps} n={n} bands={bands} focus={focus} cursorLap={cursorLap} />
       </Card>
       {mini && <MiniSectorsPanel path={path} meta={meta} results={results} laps={laps} area="mini" />}
@@ -251,7 +289,7 @@ function StaticFeeds({
   const colors = useMemo(() => new Map(results.map((r) => [r.driver, r.teamColor])), [results])
   return (
     <>
-      <Card title="Direção de prova" area="rc" className="rc-card">
+      <Card title="Direção de prova" area="rc" className="rc-card" help="bandeiras">
         {rc ? (
           <RaceControlFeed messages={rc} count={null} formatTime={messageTime} focus={focus} onToggle={onToggle} teamColors={colors} />
         ) : (

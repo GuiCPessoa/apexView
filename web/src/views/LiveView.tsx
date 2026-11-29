@@ -214,7 +214,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
             isRace={isRace}
           />
           <WeatherBox w={s.weather} history={s.weatherHistory ?? NO_WEATHER} />
-          <Box title="Telemetria da volta" className="lv-tel">
+          <Box title="Telemetria da volta" className="lv-tel" help="telemetria">
             <TracesRequest drivers={[driverA, driverB]} requestTraces={requestTraces} />
             <LapTraces
               traces={s.traces ?? NO_TRACES}
@@ -223,7 +223,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
               lapLength={track?.lapLength ?? null}
             />
           </Box>
-          <Box title="Direção de prova" className="lv-rc" aside="sessão inteira">
+          <Box title="Direção de prova" className="lv-rc" help="bandeiras" aside="sessão inteira">
             <RaceControlFeed
               messages={s.raceControl ?? []}
               count={null}
