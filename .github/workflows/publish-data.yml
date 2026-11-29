@@ -1,5 +1,5 @@
 # Publica os dados de cada sessão de F1 que acabou (treinos, sprint, classificação e corrida),
-# sem depender de computador ligado. A cada 30 min de quinta a segunda (UTC), roda
+# sem depender de computador ligado. A cada 30 min, todos os dias, roda
 # pipeline/auto_publish.py --ci: exporta o que falta, commita só data/ e faz push para o main;
 # a Vercel publica o site sozinha. Se algo travar (login, exportação, push), a execução fica
 # vermelha e o GitHub avisa por e-mail.
@@ -10,7 +10,9 @@ name: Publicar dados das sessões
 
 on:
   schedule:
-    - cron: '7,37 * * * 4,5,6,0,1'
+    # todos os dias (sessões em qualquer dia, como Las Vegas no sábado à noite) e fora da hora cheia,
+    # quando o agendador do GitHub atrasa menos
+    - cron: '5,35 * * * *'
   workflow_dispatch:
     inputs:
       verificar_login:
