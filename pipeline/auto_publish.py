@@ -301,8 +301,11 @@ def run_script(*args: str) -> tuple[bool, str]:
         return False, f"passou de {EXPORT_TIMEOUT_S // 60} min"
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith(("OK:", "Replay:", "Telemetria:", "Aviso:"))]
     if proc.returncode != 0:
-        tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["sem saída"]
-        return False, tail[0]
+        out = (proc.stderr or proc.stdout).strip().splitlines()
+        # avisos do FastF1 (o que não carregou) ficam no log para entender a falha
+        for ln in [x for x in out if "WARNING" in x or "Error" in x][-12:]:
+            print(f"      {ln[:220]}")
+        return False, (out[-1:] or ["sem saída"])[0]
     return True, " | ".join(lines)
 
 
