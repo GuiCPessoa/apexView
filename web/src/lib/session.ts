@@ -1,4 +1,4 @@
-import type { DriverResult, Lap } from '../types/data'
+import type { DriverResult, Lap, SessionIndexEntry } from '../types/data'
 
 /** Volta válida para ranking: tem tempo e não foi anulada. */
 export function isValidLap(l: Lap): boolean {
@@ -129,4 +129,20 @@ export const SESSION_LABEL: Record<string, string> = {
   S: 'Sprint',
   Q: 'Classificação',
   R: 'Corrida',
+}
+
+/** Ordem das sessões dentro de um fim de semana (normal e sprint). */
+const WEEKEND_ORDER = ['FP1', 'FP2', 'FP3', 'SQ', 'S', 'Q', 'R']
+
+/**
+ * Sessão aberta por padrão: a mais recente da rodada mais recente exportada.
+ * No sábado, depois da classificação, é a classificação, e não o primeiro treino.
+ */
+export function latestSession(sessions: SessionIndexEntry[]): SessionIndexEntry | undefined {
+  if (sessions.length === 0) return undefined
+  const latest = sessions.reduce((a, b) => (b.year > a.year || (b.year === a.year && b.round > a.round) ? b : a))
+  const rank = (s: SessionIndexEntry) => WEEKEND_ORDER.indexOf(s.session)
+  return sessions
+    .filter((s) => s.year === latest.year && s.round === latest.round)
+    .reduce((a, b) => (rank(b) > rank(a) ? b : a))
 }

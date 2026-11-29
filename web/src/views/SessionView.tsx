@@ -8,6 +8,7 @@ import { toggleFocus } from '../lib/focus'
 import { neutralizedLaps, pitStops, raceDrivers, totalLaps } from '../lib/race'
 import { formatClock } from '../lib/replay'
 import { useAsync, type SessionTab } from '../lib/route'
+import { latestSession } from '../lib/session'
 import { shownPair } from '../lib/sessionSummary'
 import { similarColors } from '../lib/telemetry'
 import { EvolutionChart, SectorsTable } from '../panels/QualiPanels'
@@ -44,7 +45,7 @@ export default function SessionView({
   index: DataIndex
 }) {
   const sessions = index.sessions
-  const current = path ?? defaultSession(sessions)?.path ?? null
+  const current = path ?? latestSession(sessions)?.path ?? null
   const entry = sessions.find((s) => s.path === current) ?? null
   const known = entry != null
 
@@ -87,13 +88,6 @@ export default function SessionView({
   )
 }
 
-/** Sessão padrão: a corrida da rodada mais recente exportada (ou qualquer sessão dela). */
-function defaultSession(sessions: SessionIndexEntry[]): SessionIndexEntry | undefined {
-  if (sessions.length === 0) return undefined
-  const latest = sessions.reduce((a, b) => (b.year > a.year || (b.year === a.year && b.round > a.round) ? b : a))
-  const sameRound = sessions.filter((s) => s.year === latest.year && s.round === latest.round)
-  return sameRound.find((s) => s.session === 'R') ?? sameRound[0]
-}
 
 interface DashboardProps {
   path: string

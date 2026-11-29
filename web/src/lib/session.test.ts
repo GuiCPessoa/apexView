@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DriverResult, Lap } from '../types/data'
-import { evolutionPoints, qualifyingSegments, rankingByBestLap, reachedSegment, sessionBestSectors } from './session'
+import { evolutionPoints, latestSession, qualifyingSegments, rankingByBestLap, reachedSegment, sessionBestSectors } from './session'
 
 function lap(p: Partial<Lap> & { driver: string; lap: number }): Lap {
   return {
@@ -92,5 +92,15 @@ describe('evolutionPoints', () => {
       lap({ driver: 'AAA', lap: 5, lapTime: 99, endTime: 480, deleted: true }),
     ]
     expect(evolutionPoints(laps).map((p) => p.lap)).toEqual([1, 2])
+  })
+})
+
+describe('latestSession', () => {
+  const e = (round: number, session: string) => ({ path: `2026/${round}/${session}`, year: 2026, round, eventName: '', session, sessionName: '' })
+  it('abre a sessão mais recente da última rodada', () => {
+    expect(latestSession([e(21, 'R'), e(22, 'FP1'), e(22, 'FP2'), e(22, 'FP3'), e(22, 'Q')])?.path).toBe('2026/22/Q')
+    expect(latestSession([e(22, 'FP1'), e(22, 'Q'), e(22, 'R')])?.path).toBe('2026/22/R')
+    expect(latestSession([e(5, 'FP1'), e(5, 'SQ'), e(5, 'S')])?.path).toBe('2026/5/S')
+    expect(latestSession([])).toBeUndefined()
   })
 })
