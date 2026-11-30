@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import Card from '../components/Card'
 import {
   countdown,
@@ -10,9 +10,13 @@ import {
   timelineScale,
   weekendRange,
 } from '../lib/calendar'
-import { loadCalendar, loadOutlines, loadStandings } from '../lib/data'
+import { loadCalendar, loadCircuits, loadOutlines, loadStandings } from '../lib/data'
 import { routeHref, useAsync } from '../lib/route'
+import type { SeasonMapRound } from '../components/SeasonMap'
 import type { Calendar, CalendarRound, DataIndex, Outlines, RoundResult, SessionCode } from '../types/data'
+
+// MapLibre só é baixado nesta tela
+const SeasonMap = lazy(() => import('../components/SeasonMap'))
 
 const SESSION_LABELS: Record<string, string> = {
   FP1: 'Treino 1',
@@ -30,6 +34,13 @@ const time = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minut
 
 type Filter = 'all' | 'done' | 'future'
 
+/** Põe o cartão da rodada no meio do trilho. */
+function centerCard(rail: HTMLElement | null, round: number, smooth: boolean) {
+  const card = rail?.querySelector<HTMLElement>(`[data-round="${round}"]`)
+  if (!rail || !card) return
+  rail.scrollTo({ left: card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' })
+}
+
 /** Hora atual, atualizada a cada 30 s (contagem regressiva e rodada seguinte). */
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date())
@@ -44,39 +55,210 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
   const hasSeason = index.seasons.some((s) => s.year === year)
   const { data, error } = useAsync(
     hasSeason
-      ? () => Promise.all([loadCalendar(year), loadStandings(year).catch(() => null), loadOutlines(year)])
+      ? () =>
+          Promise.all([loadCalendar(year), loadStandings(year).catch(() => null), loadOutlines(year), loadCircuits(year)])
       : null,
     [year, hasSeason],
   )
   const now = useNow()
   const [filter, setFilter] = useState<Filter>('all')
+  // a rodada escolhida vale só para a temporada em que foi escolhida
+  const [choice, setChoice] = useState<{ year: number; round: number } | null>(null)
+  const selected = choice?.year === year ? choice.round : null
+  const setSelected = (round: number | null) => setChoice(round == null ? null : { year, round })
+  const topRef = useRef<HTMLDivElement>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLOListElement>(null)
+
+  const rounds = data?.[0].rounds ?? []
+  const nextRound = rounds.find((r) => !isDone(r, now)) ?? null
+  const shown = rounds.filter((r) => filter === 'all' || (filter === 'done') === isDone(r, now))
+  const shownKey = shown.map((r) => r.round).join(',')
+
+  // ao abrir, o trilho mostra a próxima rodada
+  const startRound = nextRound?.round ?? rounds[rounds.length - 1]?.round ?? null
+  useEffect(() => {
+    if (startRound != null) requestAnimationFrame(() => centerCard(railRef.current, startRound, false))
+  }, [startRound, data])
+
+  useEffect(() => {
+    if (selected != null) centerCard(railRef.current, selected, true)
+  }, [selected])
+
+  /** Rodada anterior/seguinte entre as visíveis no filtro. */
+  const step = (dir: 1 | -1) => {
+    const visible = shownKey ? shownKey.split(',').map(Number) : []
+    if (!visible.length) return
+    if (selected == null) {
+      setSelected(startRound != null && visible.includes(startRound) ? startRound : visible[0])
+      return
+    }
+    const n = dir > 0 ? visible.find((k) => k > selected) : [...visible].reverse().find((k) => k < selected)
+    if (n != null) setSelected(n)
+  }
+  const stepRef = useRef(step)
+  useEffect(() => {
+    stepRef.current = step
+  })
+
+  // ← → trocam de rodada; Esc volta ao globo
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t?.closest('input, textarea, select, [contenteditable="true"]') || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault()
+        stepRef.current(e.key === 'ArrowRight' ? 1 : -1)
+      } else if (e.key === 'Escape') setChoice(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // roda do mouse (vertical) rola o trilho na horizontal
+  useEffect(() => {
+    const rail = railRef.current
+    if (!rail) return
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        rail.scrollLeft += e.deltaY
+        e.preventDefault()
+      }
+    }
+    rail.addEventListener('wheel', onWheel, { passive: false })
+    return () => rail.removeEventListener('wheel', onWheel)
+  }, [data])
 
   if (!hasSeason) return <p className="notice">Temporada {year} não exportada.</p>
   if (error) return <p className="notice error">{error}</p>
   if (!data) return <p className="notice">Carregando…</p>
 
-  const [calendar, standings, outlines] = data
-  const rounds = calendar.rounds
+  const [calendar, standings, outlines, circuits] = data
   const results = new Map((standings?.rounds ?? []).map((r) => [r.round, r]))
   const doneCount = rounds.filter((r) => isDone(r, now)).length
   const next = nextSession(rounds, now)
-  const nextRound = rounds.find((r) => !isDone(r, now)) ?? null
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')
   const left = rounds.length - doneCount
-  const shown = rounds.filter((r) => filter === 'all' || (filter === 'done') === isDone(r, now))
+  const current = rounds.find((r) => r.round === selected) ?? null
+  const visible = shown.map((r) => r.round)
+  const ref = selected ?? startRound ?? 0
+  const mapRounds: SeasonMapRound[] = rounds
+    .filter((r) => r.lat != null && r.lon != null)
+    .map((r) => ({
+      round: r.round,
+      name: shortName(r.eventName),
+      lon: r.lon!,
+      lat: r.lat!,
+      state: isDone(r, now) ? 'done' : r === nextRound ? 'next' : 'future',
+      color: results.get(r.round)?.podium[0]?.teamColor ?? null,
+    }))
 
   return (
     <section className="calendar-page">
-      <div className="hero">
-        <div className="hero-title">
-          <span className="kicker">
-            <span className="muted">Temporada {year} · </span>
-            {rounds.length} rodadas · {rounds.filter((r) => r.sprint).length} com sprint
-          </span>
-          <h1>{left === 0 ? 'Temporada encerrada' : left === 1 ? 'Falta 1 corrida' : `Faltam ${left} corridas`}</h1>
-          <p>Horários no seu fuso ({tz}).</p>
+      <div className="cal-stage">
+        <Suspense fallback={null}>
+          <SeasonMap
+            key={year}
+            rounds={mapRounds}
+            circuits={circuits}
+            selected={selected}
+            onSelect={setSelected}
+            overlayTop={topRef}
+            overlayBottom={bottomRef}
+          />
+        </Suspense>
+
+        <div className="cal-stage-top" ref={topRef}>
+          <div className="hero-title">
+            <span className="kicker">
+              <span className="muted">Temporada {year} · </span>
+              {rounds.length} rodadas · {rounds.filter((r) => r.sprint).length} com sprint
+            </span>
+            <h1>{left === 0 ? 'Temporada encerrada' : left === 1 ? 'Falta 1 corrida' : `Faltam ${left} corridas`}</h1>
+            <p>Horários no seu fuso ({tz}).</p>
+          </div>
+          <div className="cal-tools">
+            <div className="cal-tools-row">
+              {selected != null && (
+                <button type="button" className="map-btn" onClick={() => setSelected(null)}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
+                  </svg>
+                  Ver a temporada
+                </button>
+              )}
+              <div className="seg" role="group" aria-label="Filtrar rodadas">
+                {(
+                  [
+                    ['all', 'Todas'],
+                    ['done', 'Disputadas'],
+                    ['future', 'A disputar'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button key={value} className={filter === value ? 'active' : undefined} onClick={() => setFilter(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="cal-legend" aria-hidden="true">
+              <span>
+                <i className="lg-done" />
+                cor da equipe vencedora
+              </span>
+              <span>
+                <i className="lg-next" />
+                próxima
+              </span>
+              <span>
+                <i className="lg-future" />a disputar
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="hero-stats">
+
+        <div className="cal-stage-bottom" ref={bottomRef}>
+          <div className="cal-nav">
+            <button type="button" aria-label="Rodada anterior" disabled={selected != null && !visible.some((n) => n < ref)} onClick={() => step(-1)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+            </button>
+            <button type="button" aria-label="Próxima rodada" disabled={selected != null && !visible.some((n) => n > ref)} onClick={() => step(1)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+            <span className="cal-where" aria-live="polite">
+              {current && (
+                <>
+                  <b>{current.circuitName}</b> · {current.locality}, {current.country}
+                </>
+              )}
+            </span>
+          </div>
+          <ol className="round-rail" ref={railRef} aria-label="Rodadas da temporada">
+            {shown.map((r) => (
+              <RoundCard
+                key={r.round}
+                r={r}
+                done={isDone(r, now)}
+                isNext={r === nextRound}
+                selected={r.round === selected}
+                onSelect={setSelected}
+                result={results.get(r.round) ?? null}
+                outlines={outlines}
+                sessions={index.sessions.filter((s) => s.year === year && s.round === r.round)}
+              />
+            ))}
+            {shown.length === 0 && <li className="rail-empty muted">Nenhuma rodada neste filtro.</li>}
+          </ol>
+        </div>
+      </div>
+
+      <div className="calendar-body">
+        <div className="hero-stats cal-stats">
           <div className="stat">
             <span className="stat-label">Temporada</span>
             <span className="stat-value">
@@ -97,48 +279,27 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
             </div>
           )}
         </div>
-      </div>
 
-      <div className="dash">
-        <Timeline rounds={rounds} results={results} now={now} nextRound={nextRound} />
-        {nextRound && <NextRoundCard round={nextRound} next={next} now={now} tz={tz} />}
-        <Card
-          title="Rodadas"
-          span={12}
-          aside={
-            <div className="seg" role="group" aria-label="Filtrar rodadas">
-              {(
-                [
-                  ['all', 'Todas'],
-                  ['done', 'Disputadas'],
-                  ['future', 'A disputar'],
-                ] as const
-              ).map(([value, label]) => (
-                <button key={value} className={filter === value ? 'active' : undefined} onClick={() => setFilter(value)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          }
-        >
-          <ol className="round-grid">
-            {shown.map((r) => (
-              <RoundCard
-                key={r.round}
-                r={r}
-                done={isDone(r, now)}
-                isNext={r === nextRound}
-                result={results.get(r.round) ?? null}
-                outlines={outlines}
-                sessions={index.sessions.filter((s) => s.year === year && s.round === r.round)}
-              />
-            ))}
-          </ol>
-          {shown.length === 0 && <p className="muted">Nenhuma rodada neste filtro.</p>}
-        </Card>
-      </div>
+        <div className="dash">
+          <Timeline rounds={rounds} results={results} now={now} nextRound={nextRound} />
+          {nextRound && <NextRoundCard round={nextRound} next={next} now={now} tz={tz} />}
+        </div>
 
-      <p className="foot">Dados: Jolpica-F1 · gerado em {new Date(calendar.generatedAt).toLocaleString('pt-BR')}</p>
+        <p className="foot">
+          Dados: Jolpica-F1 · gerado em {new Date(calendar.generatedAt).toLocaleString('pt-BR')} · Traçados:{' '}
+          <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noreferrer">
+            f1-circuits
+          </a>{' '}
+          (MIT) · Mapa:{' '}
+          <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
+            OpenFreeMap
+          </a>
+          ,{' '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © OpenStreetMap
+          </a>
+        </p>
+      </div>
     </section>
   )
 }
@@ -273,6 +434,8 @@ function RoundCard({
   r,
   done,
   isNext,
+  selected,
+  onSelect,
   result,
   outlines,
   sessions,
@@ -280,6 +443,8 @@ function RoundCard({
   r: CalendarRound
   done: boolean
   isNext: boolean
+  selected: boolean
+  onSelect: (round: number) => void
   result: RoundResult | null
   outlines: Outlines | null
   sessions: DataIndex['sessions']
@@ -291,7 +456,23 @@ function RoundCard({
     .map((code) => sessions.find((s) => s.session === code))
     .filter((s): s is DataIndex['sessions'][number] => s != null)
   return (
-    <li className={`round-card ${done ? 'done' : 'future'} ${isNext ? 'next' : ''}`}>
+    <li
+      className={`round-card ${done ? 'done' : 'future'} ${isNext ? 'next' : ''} ${selected ? 'sel' : ''}`}
+      data-round={r.round}
+      tabIndex={0}
+      aria-current={selected ? 'true' : undefined}
+      aria-label={`${shortName(r.eventName)}: ver no mapa`}
+      onClick={(e: MouseEvent) => {
+        // os links seguem para a sessão, como antes
+        if (!(e.target as HTMLElement).closest('a')) onSelect(r.round)
+      }}
+      onKeyDown={(e: KeyboardEvent) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !(e.target as HTMLElement).closest('a')) {
+          e.preventDefault()
+          onSelect(r.round)
+        }
+      }}
+    >
       <div className="rc-head">
         <span className="rc-num">R{r.round}</span>
         <span>{weekendRange(r)}</span>

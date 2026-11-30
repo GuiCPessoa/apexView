@@ -7,6 +7,7 @@ import type {
   DriverTelemetry,
   Lap,
   Outlines,
+  Circuits,
   RaceControlMessage,
   SessionMeta,
   Standings,
@@ -78,6 +79,8 @@ export const loadResults = (path: string) => getJson<DriverResult[]>(`${path}/re
 export const loadLaps = (path: string) => getJson<Lap[]>(`${path}/laps.json`)
 /** Traçados simplificados da temporada; null se ainda não exportados. */
 export const loadOutlines = (year: number) => getJson<Outlines>(`${year}/outlines.json`).catch(() => null)
+/** Traçados geográficos da temporada (mapa do calendário); null se ainda não exportados. */
+export const loadCircuits = (year: number) => getJson<Circuits>(`${year}/circuits.json`).catch(() => null)
 export const loadTrack = (path: string) => getJson<Track>(`${path}/track.json`)
 export const loadTrackStatus = (path: string) => getJson<TrackStatusChange[]>(`${path}/track_status.json`)
 /** Clima e mensagens da direção de prova; null em sessões exportadas antes desses arquivos existirem. */

@@ -173,6 +173,21 @@ export interface Outlines {
   outlines: Record<string, [number, number][]> // chave: número da rodada
 }
 
+/** data/{ano}/circuits.json: traçado geográfico de cada rodada (mapa do calendário). */
+export interface Circuits {
+  schemaVersion: number
+  year: number
+  generatedAt: string
+  source: { name: string; url: string; license: string; copyright: string }
+  circuits: Record<string, CircuitGeometry> // chave: número da rodada
+}
+
+export interface CircuitGeometry {
+  id: string | null // id no f1-circuits, ex.: it-1922
+  name: string | null
+  coordinates: [number, number][] // [lon, lat]
+}
+
 export interface ConstructorStanding {
   position: number | null
   constructorId: string

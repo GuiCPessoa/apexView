@@ -20,6 +20,7 @@ data/
     ├── calendar.json               # calendário da temporada (Jolpica)
     ├── standings.json              # classificação de pilotos e construtores (Jolpica)
     ├── outlines.json               # traçado simplificado de cada rodada (para o calendário)
+    ├── circuits.json               # traçado geográfico (lon/lat) de cada rodada (mapa do calendário)
     ├── drivers.json                # carreira dos pilotos do grid (Jolpica), para a tela Pilotos
     └── {rodada}-{local}/{sessao}/  # dados de uma sessão (FastF1)
         ├── meta.json
@@ -82,6 +83,19 @@ Cada item de `rounds`:
 - Um traçado por rodada, já girado como o mapa do site e centrado num quadrado de 0 a `size`, com ~120 pontos (o arquivo da temporada tem ~27 KB, uma consulta só para o calendário inteiro).
 - Recriado a cada export (junto do `index.json`) a partir dos `track.json`: usa o da corrida e, se faltar ou for inválido (traçado com menos de 500 m de extensão, como o de Mônaco 2026), o da classificação ou de outra sessão.
 - Rodadas ainda sem sessão exportada não aparecem.
+
+## `{ano}/circuits.json`
+
+```json
+{"schemaVersion": 1, "year": 2026, "generatedAt": "...",
+ "source": {"name": "f1-circuits", "url": "https://github.com/bacinger/f1-circuits", "license": "MIT", "copyright": "Copyright (c) 2019-2025 Tomislav Bacinger"},
+ "circuits": {"13": {"id": "it-1922", "name": "Autodromo Nazionale Monza", "coordinates": [[9.28966, 45.62109], ...]}, ...}}
+```
+
+- Traçado **atual** de cada circuito em coordenadas geográficas (`[lon, lat]`, 5 casas, ~1 m), usado pelo globo da tela Calendário para desenhar a pista em vermelho e enquadrar a câmera.
+- Fonte: GeoJSON do projeto [f1-circuits](https://github.com/bacinger/f1-circuits) (licença MIT; o crédito vai no rodapé da tela). As vias de corrida do OpenStreetMap não servem: trazem traçados antigos, kartódromos e pit lanes, e quase não existem em circuitos de rua.
+- Cada rodada recebe o circuito do f1-circuits mais próximo das coordenadas do `calendar.json` (até 8 km). Rodadas sem circuito próximo ficam de fora; o globo mostra só o número delas.
+- Gerado por `python export_circuits.py {ano}` (~60 KB por temporada). O GeoJSON de origem fica em `pipeline/cache/`; `--refresh` baixa de novo quando um circuito muda de traçado.
 
 ## `{ano}/standings.json`
 
