@@ -142,7 +142,17 @@ def token_hours_left(path: Path = TOKEN_FILE, now: float | None = None) -> float
     return (expires - (time.time() if now is None else now)) / 3600
 
 
-def commit_message(year: int, exported: list[Due], standings: bool) -> str:
+def drivers_due(year: int, data_dir: Path = DATA_DIR) -> bool:
+    """A carreira dos pilotos (drivers.json) ainda não acompanha a classificação do campeonato."""
+    year_dir = data_dir / str(year)
+    if not (year_dir / "standings.json").exists():
+        return False
+    after = json.loads((year_dir / "standings.json").read_text()).get("afterRound") or 0
+    path = year_dir / "drivers.json"
+    return not path.exists() or (json.loads(path.read_text()).get("afterRound") or 0) < after
+
+
+def commit_message(year: int, exported: list[Due], standings: bool, drivers: bool = False) -> str:
     """'Dados: classificação de Lusail 2026' no mesmo estilo dos commits feitos à mão."""
     parts = []
     by_place: dict[str, list[Due]] = {}
@@ -155,6 +165,8 @@ def commit_message(year: int, exported: list[Due], standings: bool) -> str:
     if standings:
         place = exported[-1].locality if exported else None
         parts.append(f"campeonato após {place} {year}" if place else f"campeonato de {year}")
+    if drivers:
+        parts.append(f"carreira dos pilotos de {year}")
     return "Dados: " + "; ".join(parts) + "\n\nPublicado automaticamente por pipeline/auto_publish.py."
 
 
@@ -347,10 +359,11 @@ def main() -> None:
     years = sorted({now.year, (now - WINDOW).year})
     plan = {y: due_sessions(y, now) for y in years}
     standings = {y: standings_due(y, now) for y in years}
+    drivers = {y: drivers_due(y) for y in years}
     attempts = state.setdefault("attempts", {})
     plan = {y: [d for d in todo if attempts.get(f"{y}-{d.key}", 0) < MAX_ATTEMPTS] for y, todo in plan.items()}
 
-    if not any(plan.values()) and not any(standings.values()):
+    if not any(plan.values()) and not any(standings.values()) and not any(drivers.values()):
         print(f"{stamp} nada a publicar")
         save_state(state)
         return
@@ -405,8 +418,16 @@ def main() -> None:
             if not did_standings and use_git:
                 year_dir = f"data/{y}"
                 git(repo, "checkout", "-q", "HEAD", "--", f"{year_dir}/standings.json", f"{year_dir}/calendar.json", check=False)
-        if exported or did_standings:
-            messages.append(commit_message(y, exported, did_standings))
+        # carreira dos pilotos: acompanha o campeonato (e se recupera de uma falha na rodada seguinte)
+        did_drivers = False
+        if drivers_due(y):
+            ok, info = run_script("export_drivers.py", str(y))
+            print(f"   pilotos: {'ok' if ok else 'FALHOU'} {info}", flush=True)
+            did_drivers = ok
+            if not ok and use_git:
+                git(repo, "checkout", "-q", "HEAD", "--", f"data/{y}/drivers.json", check=False)
+        if exported or did_standings or did_drivers:
+            messages.append(commit_message(y, exported, did_standings, did_drivers))
     update_index()
     save_state(state)
 

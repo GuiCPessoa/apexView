@@ -20,6 +20,7 @@ data/
     ├── calendar.json               # calendário da temporada (Jolpica)
     ├── standings.json              # classificação de pilotos e construtores (Jolpica)
     ├── outlines.json               # traçado simplificado de cada rodada (para o calendário)
+    ├── drivers.json                # carreira dos pilotos do grid (Jolpica), para a tela Pilotos
     └── {rodada}-{local}/{sessao}/  # dados de uma sessão (FastF1)
         ├── meta.json
         ├── results.json
@@ -127,6 +128,34 @@ Cada item de `rounds`:
 | `drivers` | `{driver, points}[]` | Pontos de cada piloto **por esta equipe** (quem trocou de equipe aparece nas duas), do maior para o menor |
 
 As cores vêm do arquivo de constantes do FastF1 (`fastf1/plotting/constants.json`, temporadas 2018+). Equipes que o Jolpica nomeia diferente do FastF1 estão em `TEAM_ALIASES` em `export_standings.py`.
+
+## `{ano}/drivers.json`
+
+Carreira de cada piloto do grid (quem correu a última corrida do ano), gerada por `pipeline/export_drivers.py` a partir de todas as corridas, poles e sprints dele no Jolpica-F1, mais a classificação final de cada temporada. Atualizada junto com o campeonato pela publicação automática.
+
+```json
+{
+  "schemaVersion": 1, "year": 2026, "afterRound": 22, "generatedAt": "2026-11-30T10:00:00+00:00",
+  "drivers": [{
+    "id": "hamilton", "code": "HAM", "number": "44", "givenName": "Lewis", "familyName": "Hamilton",
+    "dateOfBirth": "1985-01-07", "age": 41, "country": "Reino Unido", "countryCode": "GB",
+    "team": "Ferrari", "teamColor": "#e80020", "position": 4, "points": 275.0,
+    "titles": [2008, 2014, 2015, 2017, 2018, 2019, 2020],
+    "starts": 402, "wins": 106, "podiums": 209, "poles": 108, "fastestLaps": 70, "careerPoints": 5293.5, "dnf": 31,
+    "bestFinish": 1, "bestFinishCount": 106, "bestChampionship": 1,
+    "debut": {"season": 2007, "name": "Australian Grand Prix", "team": "McLaren"},
+    "firstPodium": {...}, "firstWin": {...}, "lastWin": {...},
+    "seasons": [{"year": 2007, "teams": ["McLaren"], "color": "#ff8000", "races": 17, "wins": 4, "podiums": 12, "poles": 6, "points": 109.0, "position": 2}],
+    "teams": [{"team": "McLaren", "from": 2007, "to": 2012, "color": "#ff8000"}],
+    "links": {"f1": "https://www.formula1.com/en/drivers/lewis-hamilton", "wikipedia": "http://en.wikipedia.org/wiki/Lewis_Hamilton"}
+  }]
+}
+```
+
+- `starts`: largadas (sem as desistências antes da largada). `poles`: 1º na classificação. `careerPoints`: corridas + sprints.
+- `titles`: anos de título. O ano em andamento só entra quando o líder já não pode ser alcançado.
+- `position`/`points`: no campeonato do ano do arquivo. `seasons[].position`: posição final no campeonato daquele ano.
+- `countryCode` (ISO) vira a bandeira no site; `links.f1` é a página oficial do piloto (o site não usa fotos da F1, que têm direitos reservados).
 
 ## `{ano}/{rodada}-{local}/{sessao}/meta.json`
 

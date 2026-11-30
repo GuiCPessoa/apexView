@@ -5069,6 +5069,8 @@ html.tm-lock body {
 
 .tm-body h2 {
   margin: 2px 0 8px;
+  color: var(--text);
+  letter-spacing: 0;
   padding-right: 30px;
   font-size: 30px;
   font-weight: 900;
@@ -5843,5 +5845,627 @@ html.tm-lock body {
   .wh-mark {
     transition: none;
     animation: none;
+  }
+}
+
+/* ---------- Pilotos ----------
+   cartões do grid e a carreira de cada piloto (data/{ano}/drivers.json) */
+.dr-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding: 10px 0 4px;
+  background: radial-gradient(600px 180px at 0% 100%, rgba(225, 6, 0, 0.14), transparent 70%);
+}
+
+.dr-hero h1 {
+  margin: 2px 0 6px;
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.dr-hero p {
+  margin: 0;
+}
+
+.dr-cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.dr-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 196px;
+  padding: 14px 16px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, transparent), transparent 55%), var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--c);
+  border-radius: 12px;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.dr-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--c) 60%, var(--border));
+  border-top-color: var(--c);
+}
+
+.dr-bignum {
+  position: absolute;
+  right: -6px;
+  top: -18px;
+  font-size: 118px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  color: var(--c);
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.dr-trophy {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #0a0a0c;
+  background: #f5c84c;
+  border-radius: 4px;
+}
+
+.dr-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dr-av {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  font-size: 15px;
+  font-weight: 900;
+  font-style: italic;
+  color: #0a0a0c;
+  background: var(--c);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(10, 10, 12, 0.9), 0 0 0 4px var(--c);
+}
+
+.dr-first {
+  font-size: 12.5px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.dr-last {
+  font-size: 21px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.dr-team {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dr-nums {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: auto;
+}
+
+.dr-nums .lbl,
+.dr-tile .lbl {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dr-nums b {
+  display: block;
+  font-size: 19px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.1;
+}
+
+.dr-nums b.gold,
+.dr-tile b.gold {
+  color: #f5c84c;
+}
+
+.dr-now {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+.dr-now b {
+  color: var(--text);
+}
+
+/* janela da carreira */
+.dr-modal {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 50%;
+  width: min(1060px, 94vw);
+  max-height: min(820px, 92vh);
+  overflow: auto;
+  background: #111115;
+  border: 1px solid #2c2c35;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  animation: tm-in 0.22s ease-out;
+}
+
+/* fixo no canto: no desktop a janela tem transform, então o botão fica preso a ela; no celular, à tela */
+.dr-x {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted);
+  background: rgba(10, 10, 12, 0.75);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.dr-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 56px 18px 24px;
+  overflow: hidden;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--c) 35%, transparent), transparent 60%), #131317;
+  border-bottom: 1px solid var(--border);
+}
+
+.dr-head .dr-bignum {
+  right: 60px;
+  top: -30px;
+  font-size: 200px;
+  opacity: 0.16;
+}
+
+.dr-head .dr-av {
+  width: 86px;
+  height: 86px;
+  font-size: 24px;
+}
+
+.dr-id {
+  position: relative;
+}
+
+.dr-head .dr-first {
+  font-size: 15px;
+  color: #c4c4cc;
+}
+
+.dr-head h2 {
+  margin: 0;
+  color: var(--text);
+  letter-spacing: 0;
+  font-size: 40px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.dr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: #c4c4cc;
+}
+
+.dr-titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.dr-titles span {
+  padding: 1px 7px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #0a0a0c;
+  background: #f5c84c;
+  border-radius: 4px;
+}
+
+.dr-links {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.dr-links a {
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  background: rgba(10, 10, 12, 0.6);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.dr-body {
+  display: grid;
+  gap: 18px;
+  padding: 18px 24px 24px;
+}
+
+.dr-tiles {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dr-tile {
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.dr-tile b {
+  display: block;
+  font-size: 26px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.05;
+}
+
+.dr-rates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.dr-rate {
+  font-size: 13px;
+}
+
+.dr-rate b {
+  float: right;
+}
+
+.dr-ratebar {
+  height: 8px;
+  margin-top: 5px;
+  overflow: hidden;
+  background: #23232a;
+  border-radius: 4px;
+}
+
+.dr-ratebar i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+  border-radius: 4px;
+}
+
+.dr-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.dr-panel {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.dr-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dr-panel h3::before {
+  content: '';
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.dr-panel h3 small {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.dr-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dr-teambar {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+  margin-top: 4px;
+}
+
+.dr-teambar span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 900;
+  color: #0a0a0c;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+
+.dr-teamkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dr-teamkey i,
+.dr-teamcell i {
+  display: inline-block;
+  border-radius: 2px;
+}
+
+.dr-teamkey i {
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+}
+
+.dr-miles {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.dr-miles li {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px;
+}
+
+.dr-miles li span:first-child {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dr-seasons {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dr-seasons th {
+  padding: 4px 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-align: right;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.dr-seasons td {
+  padding: 5px 8px;
+  text-align: right;
+  border-top: 1px solid #1d1d23;
+}
+
+.dr-seasons th:nth-child(-n + 2),
+.dr-seasons td:nth-child(-n + 2) {
+  text-align: left;
+}
+
+.dr-seasons tr.champ td {
+  background: rgba(245, 200, 76, 0.07);
+}
+
+.dr-seasons .pos1 {
+  font-weight: 900;
+  color: #f5c84c;
+}
+
+.dr-teamcell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-teamcell i {
+  width: 4px;
+  height: 14px;
+}
+
+@media (max-width: 1000px) {
+  .dr-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dr-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .dr-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dr-card {
+    min-height: 0;
+    gap: 8px;
+    padding: 10px 10px 8px;
+  }
+
+  .dr-card .dr-bignum {
+    top: -10px;
+    font-size: 80px;
+  }
+
+  .dr-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .dr-av {
+    width: 40px;
+    height: 40px;
+    font-size: 12px;
+  }
+
+  .dr-last {
+    font-size: 16px;
+  }
+
+  .dr-nums {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dr-nums b {
+    font-size: 16px;
+  }
+
+  .dr-now {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+
+  .dr-trophy {
+    font-size: 10px;
+  }
+
+  .dr-modal {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    transform: none;
+    animation: tm-up 0.22s ease-out;
+  }
+
+  .dr-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 52px 14px 16px;
+  }
+
+  .dr-head .dr-av {
+    width: 58px;
+    height: 58px;
+    font-size: 16px;
+  }
+
+  .dr-head h2 {
+    font-size: 28px;
+  }
+
+  .dr-head .dr-bignum {
+    right: 10px;
+    top: -10px;
+    font-size: 130px;
+  }
+
+  .dr-links {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dr-body {
+    gap: 14px;
+    padding: 14px 12px 20px;
+  }
+
+  .dr-rates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dr-miles li {
+    grid-template-columns: 110px 1fr;
+  }
+
+  .dr-seasons .hide-sm {
+    display: none;
   }
 }

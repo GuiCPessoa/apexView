@@ -52,6 +52,67 @@ export interface CalendarSession {
   start: string | null
 }
 
+/** data/{ano}/drivers.json: carreira dos pilotos do grid atual (Jolpica-F1) */
+export interface DriversFile {
+  schemaVersion: number
+  year: number
+  afterRound: number
+  generatedAt: string
+  drivers: DriverCareer[]
+}
+
+export interface DriverCareer {
+  id: string // driverId do Jolpica, ex.: "max_verstappen"
+  code: string | null
+  number: string | null
+  givenName: string
+  familyName: string
+  dateOfBirth: string
+  age: number
+  country: string // em português, ex.: "Países Baixos"
+  countryCode: string | null // ISO, ex.: "NL" (vira bandeira no site)
+  team: string
+  teamColor: string
+  position: number | null // no campeonato do ano
+  points: number | null
+  titles: number[] // anos (o do ano corrente só quando já decidido)
+  starts: number
+  wins: number
+  podiums: number
+  poles: number // 1º na classificação
+  fastestLaps: number
+  careerPoints: number // corridas + sprints
+  dnf: number
+  bestFinish: number | null
+  bestFinishCount: number
+  bestChampionship: number | null
+  debut: DriverMark | null
+  firstPodium: DriverMark | null
+  firstWin: DriverMark | null
+  lastWin: DriverMark | null
+  seasons: DriverSeason[]
+  teams: { team: string; from: number; to: number; color: string }[]
+  links: { f1: string; wikipedia: string | null }
+}
+
+export interface DriverMark {
+  season: number
+  name: string // ex.: "Australian Grand Prix"
+  team: string
+}
+
+export interface DriverSeason {
+  year: number
+  teams: string[]
+  color: string
+  races: number
+  wins: number
+  podiums: number
+  poles: number
+  points: number
+  position: number | null // no campeonato
+}
+
 /** data/{ano}/standings.json */
 export interface Standings {
   schemaVersion: number

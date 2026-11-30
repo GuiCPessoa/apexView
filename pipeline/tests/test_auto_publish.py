@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from auto_publish import Due, commit_message, due_sessions, standings_due, token_hours_left
+from auto_publish import Due, commit_message, drivers_due, due_sessions, standings_due, token_hours_left
 
 UTC = timezone.utc
 
@@ -87,3 +87,13 @@ def test_commit_message():
         "Dados: corrida (revisão) de Lusail 2026; campeonato após Lusail 2026"
     )
     assert commit_message(2026, [], True).splitlines()[0] == "Dados: campeonato de 2026"
+
+
+def test_drivers_due_follows_the_championship(tmp_path):
+    year_dir = write_year(tmp_path, QATAR, after_round=22)
+    assert drivers_due(2026, tmp_path)  # ainda não existe
+    (year_dir / "drivers.json").write_text(json.dumps({"afterRound": 21}))
+    assert drivers_due(2026, tmp_path)
+    (year_dir / "drivers.json").write_text(json.dumps({"afterRound": 22}))
+    assert not drivers_due(2026, tmp_path)
+    assert commit_message(2026, [], True, True).splitlines()[0] == "Dados: campeonato de 2026; carreira dos pilotos de 2026"

@@ -16,6 +16,12 @@ describe('Guia e links com foco', () => {
     expect(routeHref({ view: 'guide', topic: 'volante' })).toBe('#/guia/volante')
   })
 
+  it('lê e escreve as rotas de Pilotos', () => {
+    expect(parseRoute('#/pilotos')).toEqual({ view: 'drivers', driver: null })
+    expect(parseRoute('#/pilotos/max_verstappen')).toEqual({ view: 'drivers', driver: 'max_verstappen' })
+    expect(routeHref({ view: 'drivers', driver: 'hamilton' })).toBe('#/pilotos/hamilton')
+  })
+
   it('leva os pilotos em foco e as novas âncoras da sessão', () => {
     const route = parseRoute('#/sessao/2026/21-las-vegas/R/estrategia?foco=VER,NOR,xx')
     expect(route).toEqual({ view: 'session', path: '2026/21-las-vegas/R', tab: 'strategy', focus: ['VER', 'NOR'] })

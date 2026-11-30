@@ -187,6 +187,7 @@ printf "pipeline/cache/\npipeline/.venv/\nnode_modules/\n" > .gitignore
 - [x] **Sessões em grade:** a sessão usa a mesma grade do Ao vivo (sessão, pilotos A e B, resultado, replay, duelo, destaques, telemetria curta e direção de prova no topo; análise embaixo)
 - [x] **Guia:** aba que explica a F1 em 8 temas (fim de semana, pneus, pit stop, carro de 2026, bandeiras, ultrapassagem, telemetria e números). Cada tema abre uma explicação com animação em SVG sincronizada às etapas e um exemplo real com link para Sessões (com âncora e pilotos em foco: `#/sessao/.../pit-stops?foco=NOR,HAM`). O volante usa uma foto real (Alpine 2021, domínio público, Wikimedia Commons) com 17 comandos clicáveis. Os gráficos de Sessões e Ao vivo têm um "?" que abre o tema certo. Conteúdo em `web/src/guide/topics.tsx` e `wheel.ts`; animações em `scenes.ts`
 
+- [x] **Pilotos:** aba com um cartão por piloto do grid e, ao clicar, a carreira inteira (títulos, largadas, vitórias, pódios, poles, temporada a temporada, equipes e marcos). `python export_drivers.py 2026` gera `data/{ano}/drivers.json` a partir do Jolpica; a publicação automática atualiza junto com o campeonato. Sem fotos (as do formula1.com têm direitos reservados): sigla e número na cor da equipe, com link para a página oficial do piloto
 Cada fase deve terminar com algo **visível e funcionando** no navegador.
 
 ## 6. Convenções de dados

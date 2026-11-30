@@ -8,6 +8,8 @@ export type Route =
   | { view: 'live' }
   /** Guia: `topic` abre a explicação de um tema por cima do início; 'volante' é a página do volante. */
   | { view: 'guide'; topic: string | null }
+  /** Pilotos: `driver` (driverId do Jolpica) abre a carreira por cima dos cartões. */
+  | { view: 'drivers'; driver: string | null }
 
 export type SessionTab =
   | 'results'
@@ -52,6 +54,8 @@ export function parseRoute(hash: string): Route {
         tab: (Object.entries(TAB_SLUG).find(([, slug]) => slug && slug === rest[3])?.[0] as SessionTab) ?? 'results',
         ...(focus.length ? { focus } : {}),
       }
+    case 'pilotos':
+      return { view: 'drivers', driver: rest[0] && /^[a-z0-9_]+$/.test(rest[0]) ? rest[0] : null }
     case 'guia':
       return { view: 'guide', topic: rest[0] && /^[a-z0-9-]+$/.test(rest[0]) ? rest[0] : null }
     default:
@@ -75,6 +79,8 @@ export function routeHref(route: Route): string {
     }
     case 'guide':
       return `#/guia${route.topic ? `/${route.topic}` : ''}`
+    case 'drivers':
+      return `#/pilotos${route.driver ? `/${route.driver}` : ''}`
   }
 }
 
@@ -135,7 +141,9 @@ export function useRoute(): Route {
     const onChange = () => {
       const next = parseRoute(window.location.hash)
       // abrir e fechar uma explicação do Guia não muda de tela: a página fica onde estava
-      const sameGuide = current.view === 'guide' && next.view === 'guide' && current.topic !== 'volante' && next.topic !== 'volante'
+      const sameGuide =
+        (current.view === 'guide' && next.view === 'guide' && current.topic !== 'volante' && next.topic !== 'volante') ||
+        (current.view === 'drivers' && next.view === 'drivers')
       current = next
       setRoute(next)
       if (!sameGuide) window.scrollTo(0, 0)

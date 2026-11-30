@@ -12,12 +12,14 @@ const views = {
   session: () => import('./views/SessionView'),
   live: () => import('./views/LiveView'),
   guide: () => import('./views/GuideView'),
+  drivers: () => import('./views/DriversView'),
 }
 const StandingsView = lazy(views.standings)
 const CalendarView = lazy(views.calendar)
 const SessionView = lazy(views.session)
 const LiveView = lazy(views.live)
 const GuideView = lazy(views.guide)
+const DriversView = lazy(views.drivers)
 
 /** Com o navegador ocioso, baixa as outras telas para a troca de aba ser imediata. */
 function usePreloadViews() {
@@ -36,6 +38,7 @@ const TABS: { view: Route['view']; label: string }[] = [
   { view: 'standings', label: 'Classificação' },
   { view: 'calendar', label: 'Calendário' },
   { view: 'session', label: 'Sessões' },
+  { view: 'drivers', label: 'Pilotos' },
   { view: 'live', label: 'Ao vivo' },
   { view: 'guide', label: 'Guia' },
 ]
@@ -48,6 +51,7 @@ function tabRoute(view: Route['view'], route: Route, year: number | null, sessio
   if (view === 'session') return { view: 'session', path: route.view === 'session' ? route.path : session }
   if (view === 'live') return { view: 'live' }
   if (view === 'guide') return { view: 'guide', topic: null }
+  if (view === 'drivers') return { view: 'drivers', driver: null }
   return { view, year: route.view === 'standings' || route.view === 'calendar' ? year : null }
 }
 
@@ -124,6 +128,7 @@ export default function App() {
             <SessionView path={route.path} tab={route.tab ?? 'results'} focus={route.focus} index={index} />
           )}
           {route.view === 'guide' && <GuideView topic={route.topic} />}
+          {index && route.view === 'drivers' && <DriversView index={index} driver={route.driver} />}
         </Suspense>
         {index && (route.view === 'standings' || route.view === 'calendar') && !year && (
           <p className="notice">

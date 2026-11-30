@@ -2,6 +2,7 @@ import type {
   Calendar,
   DataIndex,
   DriverPositions,
+  DriversFile,
   DriverResult,
   DriverTelemetry,
   Lap,
@@ -70,6 +71,8 @@ async function getJsonGz<T>(path: string): Promise<T> {
 export const loadIndex = () => getJson<DataIndex>('index.json')
 export const loadCalendar = (year: number) => getJson<Calendar>(`${year}/calendar.json`)
 export const loadStandings = (year: number) => getJson<Standings>(`${year}/standings.json`)
+/** Carreira dos pilotos do grid; null se ainda não exportada. */
+export const loadDrivers = (year: number) => getJson<DriversFile>(`${year}/drivers.json`).catch(() => null)
 export const loadMeta = (path: string) => getJson<SessionMeta>(`${path}/meta.json`)
 export const loadResults = (path: string) => getJson<DriverResult[]>(`${path}/results.json`)
 export const loadLaps = (path: string) => getJson<Lap[]>(`${path}/laps.json`)
