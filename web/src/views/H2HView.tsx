@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import Card from '../components/Card'
+import { DriverCutout, DriverFace } from '../components/DriverPhoto'
 import { loadH2H, loadStandings } from '../lib/data'
 import {
   better,
   constructorOf,
   divergingTop,
   driverDuel,
-  driverPhotoUrl,
   inkOn,
   lastSeen,
   pairsOf,
@@ -343,34 +343,6 @@ function TeamMarkInner({ team, color, size }: { team: string; color: string; siz
   )
 }
 
-const SILHOUETTE = (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <circle cx="12" cy="8" r="4.2" />
-    <path d="M3.5 22c.6-5 4-8 8.5-8s7.9 3 8.5 8z" />
-  </svg>
-)
-
-/** Rosto do piloto num círculo (recorte da foto de corpo inteiro). */
-function Avatar({ code, ring }: { code: string; ring: string }) {
-  const [failed, setFailed] = useState(false)
-  return (
-    <span className={`h2h-av ${failed ? 'none' : ''}`} style={{ '--ring': ring } as CSSProperties}>
-      {failed ? SILHOUETTE : <img src={driverPhotoUrl(code)} alt="" loading="lazy" onError={() => setFailed(true)} />}
-    </span>
-  )
-}
-
-/** Meio corpo do piloto, para o confronto. Sem foto, não mostra nada. */
-function BigPhoto({ code }: { code: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return null
-  return (
-    <span className="h2h-photo">
-      <img src={driverPhotoUrl(code)} alt="" onError={() => setFailed(true)} />
-    </span>
-  )
-}
-
 // ---------- seleção ----------
 
 function Tug({ share, ca, cb }: { share: number; ca?: string; cb?: string }) {
@@ -431,13 +403,13 @@ function MatesGrid({
             </span>
             <span className="h2h-duel-names">
               <span className="dn">
-                <Avatar key={p.a} code={p.a} ring={ca} />
+                <DriverFace code={p.a} className="h2h-av" ring={ca} />
                 <b>{p.a}</b>
               </span>
               <TeamMark team={t} color={colors[t]} size={38} />
               <span className="dn r">
                 <b>{p.b}</b>
-                <Avatar key={p.b} code={p.b} ring={cb} />
+                <DriverFace code={p.b} className="h2h-av" ring={cb} />
               </span>
             </span>
             {[q, r].map((s) => (
@@ -570,7 +542,7 @@ function Detail(props: DetailProps) {
           const h = head[side]
           return (
             <div key={side} className={`fo-side ${side}`} style={{ order: side === 'left' ? 0 : 2 }}>
-              {h.photo && <BigPhoto key={h.photo} code={h.photo} />}
+              {h.photo && <DriverCutout code={h.photo} className="h2h-photo" />}
               <div className="fo-text">
                 <span className="fo-head">
                   {h.mark}

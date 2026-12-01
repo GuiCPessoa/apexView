@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { DriverCutout } from '../components/DriverPhoto'
 import { loadDrivers } from '../lib/data'
 import { DRIVER_SORTS, careerRates, flag, listDrivers, type DriverSort } from '../lib/drivers'
 import { routeHref, useAsync } from '../lib/route'
@@ -9,8 +10,8 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 
 
 /**
  * Pilotos: um cartão por piloto do grid e, ao clicar, a carreira inteira (Jolpica-F1).
- * Sem fotos: as do formula1.com têm direitos reservados; cada piloto aparece com a sigla e o
- * número na cor da equipe, com um link para a página oficial dele.
+ * Cada piloto aparece com a sigla e o número na cor da equipe e a foto oficial (fornecida à mão,
+ * em web/public/drivers/; quem não tem foto fica só com a sigla), com um link para a página oficial.
  */
 export default function DriversView({ index, driver }: { index: DataIndex; driver: string | null }) {
   const year = index.seasons.length ? index.seasons[index.seasons.length - 1].year : null
@@ -78,6 +79,7 @@ function DriverCard({ d, year }: { d: DriverCareer; year: number }) {
       <span className="dr-bignum" aria-hidden="true">
         {d.number}
       </span>
+      {d.code && <DriverCutout code={d.code} className="dr-photo" />}
       {d.titles.length > 0 && <span className="dr-trophy">{d.titles.length}× campeão</span>}
       <div className="dr-top">
         <span className="dr-av">{d.code}</span>
@@ -143,6 +145,7 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
           <span className="dr-bignum" aria-hidden="true">
             {d.number}
           </span>
+          {d.code && <DriverCutout code={d.code} className="dr-head-photo" />}
           <span className="dr-av">{d.code}</span>
           <div className="dr-id">
             <div className="dr-first">{d.givenName}</div>
