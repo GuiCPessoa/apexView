@@ -6,6 +6,7 @@ import gzip
 import json
 import math
 import re
+import statistics
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -130,6 +131,7 @@ def update_index(data_dir: Path = DATA_DIR) -> dict:
     index = {"seasons": seasons, "sessions": sessions}
     write_json(data_dir / "index.json", index)
     update_outlines(data_dir)
+    update_h2h(data_dir)
     return index
 
 
@@ -185,3 +187,70 @@ def update_outlines(data_dir: Path = DATA_DIR) -> None:
             "size": OUTLINE_SIZE,
             "outlines": outlines,
         })
+
+
+H2H_MIN_CLEAN_LAPS = 10  # menos voltas limpas que isso não dá um ritmo confiável
+H2H_SLOW_LAP = 1.07  # volta 7% mais lenta que a mediana do piloto (tráfego, bandeira parcial) fica de fora
+
+
+def race_pace(laps: list[dict]) -> dict[str, float]:
+    """Ritmo de corrida de cada piloto: mediana das voltas limpas (sem a 1ª volta, voltas de
+    entrada e saída dos boxes, voltas apagadas e voltas com bandeira), em segundos."""
+    clean: dict[str, list[float]] = {}
+    for lap in laps:
+        if (lap.get("lap") or 0) <= 1 or lap.get("pitIn") or lap.get("pitOut") or lap.get("deleted"):
+            continue
+        if lap.get("trackStatus") != "1" or not lap.get("lapTime"):
+            continue
+        clean.setdefault(lap["driver"], []).append(lap["lapTime"])
+    pace = {}
+    for driver, times in clean.items():
+        if len(times) < H2H_MIN_CLEAN_LAPS:
+            continue
+        med = statistics.median(times)
+        kept = [t for t in times if t < med * H2H_SLOW_LAP]
+        pace[driver] = round(statistics.median(kept), 3)
+    return pace
+
+
+def h2h_round(race_dir: Path, quali_dir: Path | None) -> dict:
+    """Uma rodada do h2h.json: resultado da corrida, da classificação e o ritmo de corrida."""
+    meta = json.loads((race_dir / "meta.json").read_text())
+    race = json.loads((race_dir / "results.json").read_text())
+    quali = json.loads((quali_dir / "results.json").read_text()) if quali_dir and (quali_dir / "results.json").exists() else []
+    laps_path = race_dir / "laps.json"
+    pace = race_pace(json.loads(laps_path.read_text())) if laps_path.exists() else {}
+    return {
+        "round": meta["round"],
+        "eventName": meta["eventName"],
+        "race": {
+            r["driver"]: {
+                "pos": r.get("position"),
+                "grid": r.get("gridPosition"),
+                "status": r.get("status"),
+                "points": r.get("points") or 0,
+                "team": r.get("team"),
+                "teamColor": r.get("teamColor"),
+                "name": r.get("fullName"),
+                "number": r.get("number"),
+            }
+            for r in race
+        },
+        "quali": {q["driver"]: {"pos": q.get("position"), "q1": q.get("q1"), "q2": q.get("q2"), "q3": q.get("q3")} for q in quali},
+        "pace": pace,
+    }
+
+
+def update_h2h(data_dir: Path = DATA_DIR) -> None:
+    """Recria data/{ano}/h2h.json (tela H2H): para cada rodada com corrida exportada, as posições
+    da corrida e da classificação e o ritmo de corrida de cada piloto. Um arquivo só, para o site
+    não baixar dezenas de sessões."""
+    by_year: dict[int, dict[int, dict[str, Path]]] = {}
+    for meta_path in data_dir.glob("*/*/*/meta.json"):
+        meta = json.loads(meta_path.read_text())
+        by_year.setdefault(meta["year"], {}).setdefault(meta["round"], {})[meta["session"]] = meta_path.parent
+    for year, rounds in by_year.items():
+        out = [h2h_round(s["R"], s.get("Q")) for _, s in sorted(rounds.items()) if "R" in s and (s["R"] / "results.json").exists()]
+        if not out:
+            continue
+        write_json(data_dir / str(year) / "h2h.json", {"schemaVersion": SCHEMA_VERSION, "year": year, "rounds": out})

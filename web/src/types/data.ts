@@ -173,6 +173,40 @@ export interface Outlines {
   outlines: Record<string, [number, number][]> // chave: número da rodada
 }
 
+/** data/{ano}/h2h.json: corrida, classificação e ritmo de cada rodada (tela H2H). */
+export interface H2HFile {
+  schemaVersion: number
+  year: number
+  rounds: H2HRound[]
+}
+
+export interface H2HRound {
+  round: number
+  eventName: string
+  race: Record<string, H2HRace> // chave: sigla do piloto
+  quali: Record<string, H2HQuali>
+  /** ritmo de corrida: mediana das voltas limpas, em segundos */
+  pace: Record<string, number>
+}
+
+export interface H2HRace {
+  pos: number | null
+  grid: number | null // 0 = largou dos boxes
+  status: string | null // Finished, Lapped, Retired, Did not start...
+  points: number
+  team: string | null
+  teamColor: string | null
+  name: string | null
+  number: string | null
+}
+
+export interface H2HQuali {
+  pos: number | null
+  q1: number | null
+  q2: number | null
+  q3: number | null
+}
+
 /** data/{ano}/circuits.json: traçado geográfico de cada rodada (mapa do calendário). */
 export interface Circuits {
   schemaVersion: number

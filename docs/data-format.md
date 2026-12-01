@@ -21,6 +21,7 @@ data/
     ├── standings.json              # classificação de pilotos e construtores (Jolpica)
     ├── outlines.json               # traçado simplificado de cada rodada (para o calendário)
     ├── circuits.json               # traçado geográfico (lon/lat) de cada rodada (mapa do calendário)
+    ├── h2h.json                    # corrida, classificação e ritmo de cada rodada (tela H2H)
     ├── drivers.json                # carreira dos pilotos do grid (Jolpica), para a tela Pilotos
     └── {rodada}-{local}/{sessao}/  # dados de uma sessão (FastF1)
         ├── meta.json
@@ -96,6 +97,27 @@ Cada item de `rounds`:
 - Fonte: GeoJSON do projeto [f1-circuits](https://github.com/bacinger/f1-circuits) (licença MIT; o crédito vai no rodapé da tela). As vias de corrida do OpenStreetMap não servem: trazem traçados antigos, kartódromos e pit lanes, e quase não existem em circuitos de rua.
 - Cada rodada recebe o circuito do f1-circuits mais próximo das coordenadas do `calendar.json` (até 8 km). Rodadas sem circuito próximo ficam de fora; o globo mostra só o número delas.
 - Gerado por `python export_circuits.py {ano}` (~60 KB por temporada). O GeoJSON de origem fica em `pipeline/cache/`; `--refresh` baixa de novo quando um circuito muda de traçado.
+
+## `{ano}/h2h.json`
+
+```json
+{"schemaVersion": 1, "year": 2026, "rounds": [
+  {"round": 1, "eventName": "Australian Grand Prix",
+   "race": {"RUS": {"pos": 1, "grid": 1, "status": "Finished", "points": 25.0, "team": "Mercedes", "teamColor": "#00D7B6", "name": "George Russell", "number": "63"}, ...},
+   "quali": {"RUS": {"pos": 1, "q1": 79.507, "q2": 78.934, "q3": 78.518}, ...},
+   "pace": {"RUS": 83.09, ...}}, ...]}
+```
+
+- Uma entrada por rodada com corrida exportada, para a tela H2H comparar companheiros de equipe, dois pilotos ou duas equipes sem baixar dezenas de sessões (~100 KB por temporada).
+- `race` e `quali` vêm dos `results.json` da corrida e da classificação. `status` é o do FastF1 (`Finished`, `Lapped`, `Retired`, `Did not start`...). `grid` 0 = largou dos boxes. `team` e `teamColor` são os da rodada (pilotos que trocaram de equipe aparecem com a equipe de cada GP).
+- `pace`: ritmo de corrida, mediana das voltas limpas em segundos. Saem a 1ª volta, voltas de entrada e saída dos boxes, voltas apagadas, voltas com bandeira (`trackStatus` diferente de `1`) e voltas 7% mais lentas que a mediana do piloto. Pilotos com menos de 10 voltas limpas ficam de fora.
+- Recriado a cada export (junto do `index.json`). Os pontos com sprint vêm do `standings.json` (`history`).
+
+## Imagens (`web/public/drivers/`, `web/public/teams/`)
+
+- Fotos dos pilotos em `drivers/{SIGLA}.avif` (recorte de corpo inteiro, fundo transparente) e logotipos das equipes em `teams/{equipe}.webp` (ou `.svg`), usados na tela H2H.
+- Fornecidas à mão e preparadas por `python prepare_images.py {ano} --drivers PASTA --teams PASTA`: o script identifica o formato real de cada arquivo, tira o fundo liso e as sobras dos logotipos e clareia os logotipos escuros (que sumiriam no fundo preto do site).
+- Chaves das equipes: `mercedes`, `ferrari`, `redbull`, `mclaren`, `racingbulls`, `alpine`, `haas`, `audi`, `williams`, `astonmartin`, `cadillac`. Piloto sem foto ganha uma silhueta; equipe sem logotipo, um emblema com a sigla.
 
 ## `{ano}/standings.json`
 

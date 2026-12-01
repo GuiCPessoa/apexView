@@ -5,7 +5,7 @@ import pandas as pd
 
 import json
 
-from common import delta_encode, simplify_outline, slugify, to_int, to_seconds, to_str, update_index, update_outlines
+from common import delta_encode, race_pace, simplify_outline, slugify, to_int, to_seconds, to_str, update_h2h, update_index, update_outlines
 
 
 def test_slugify_removes_accents_and_spaces():
@@ -91,3 +91,40 @@ def test_update_outlines_prefere_corrida_e_pula_traçado_quebrado(tmp_path):
     assert set(data["outlines"]) == {"1", "6"}
     assert data["outlines"]["1"] == simplify_outline(good)
     assert data["outlines"]["6"] == simplify_outline(good)
+
+
+def lap(driver, n, t, **kw):
+    return {"driver": driver, "lap": n, "lapTime": t, "pitIn": False, "pitOut": False, "deleted": False, "trackStatus": "1", **kw}
+
+
+def test_race_pace_ignora_voltas_sujas_e_lentas():
+    laps = [lap("VER", 1, 99.0)] + [lap("VER", n, 90.0 + (n % 2) * 0.2) for n in range(2, 14)]
+    laps += [lap("VER", 14, 120.0), lap("VER", 15, 95.0, pitIn=True), lap("VER", 16, 91.0, trackStatus="4")]
+    laps += [lap("NOR", n, 91.0) for n in range(2, 8)]  # poucas voltas limpas
+    assert race_pace(laps) == {"VER": 90.1}
+
+
+def test_update_h2h_junta_corrida_classificacao_e_ritmo(tmp_path):
+    for code in ("R", "Q", "FP1"):
+        d = tmp_path / "2026" / "01-melbourne" / code
+        d.mkdir(parents=True)
+        (d / "meta.json").write_text(json.dumps({"year": 2026, "round": 1, "eventName": "Australian Grand Prix", "session": code, "sessionName": code}))
+    race = tmp_path / "2026" / "01-melbourne" / "R"
+    (race / "results.json").write_text(json.dumps([
+        {"driver": "RUS", "position": 1, "gridPosition": 1, "status": "Finished", "points": 25.0, "team": "Mercedes", "teamColor": "#00D7B6", "fullName": "George Russell", "number": "63"},
+        {"driver": "ANT", "position": 2, "gridPosition": 2, "status": "Retired", "points": None, "team": "Mercedes", "teamColor": "#00D7B6", "fullName": "Kimi Antonelli", "number": "12"},
+    ]))
+    (race / "laps.json").write_text(json.dumps([lap("RUS", n, 80.0) for n in range(2, 14)]))
+    (race.with_name("Q") / "results.json").write_text(json.dumps([{"driver": "RUS", "position": 1, "q1": 79.5, "q2": 78.9, "q3": 78.5}]))
+    # rodada sem corrida exportada fica de fora
+    q2 = tmp_path / "2026" / "02-shanghai" / "Q"
+    q2.mkdir(parents=True)
+    (q2 / "meta.json").write_text(json.dumps({"year": 2026, "round": 2, "eventName": "Chinese Grand Prix", "session": "Q", "sessionName": "Qualifying"}))
+
+    update_h2h(tmp_path)
+    data = json.loads((tmp_path / "2026" / "h2h.json").read_text())
+    assert [r["round"] for r in data["rounds"]] == [1]
+    r = data["rounds"][0]
+    assert r["race"]["ANT"] == {"pos": 2, "grid": 2, "status": "Retired", "points": 0, "team": "Mercedes", "teamColor": "#00D7B6", "name": "Kimi Antonelli", "number": "12"}
+    assert r["quali"] == {"RUS": {"pos": 1, "q1": 79.5, "q2": 78.9, "q3": 78.5}}
+    assert r["pace"] == {"RUS": 80.0}

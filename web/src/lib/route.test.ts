@@ -22,6 +22,17 @@ describe('Guia e links com foco', () => {
     expect(routeHref({ view: 'drivers', driver: 'hamilton' })).toBe('#/pilotos/hamilton')
   })
 
+  it('rotas do H2H', () => {
+    expect(parseRoute('#/h2h')).toEqual({ view: 'h2h', mode: 'mates', pick: null })
+    expect(parseRoute('#/h2h/companheiros/mercedes')).toEqual({ view: 'h2h', mode: 'mates', pick: 'mercedes' })
+    expect(parseRoute('#/h2h/pilotos/ANT-VER')).toEqual({ view: 'h2h', mode: 'drivers', pick: 'ANT-VER' })
+    expect(parseRoute('#/h2h/equipes/mercedes-ferrari')).toEqual({ view: 'h2h', mode: 'teams', pick: 'mercedes-ferrari' })
+    expect(parseRoute('#/h2h/pilotos/<script>')).toEqual({ view: 'h2h', mode: 'drivers', pick: null })
+    expect(routeHref({ view: 'h2h', mode: 'mates', pick: null })).toBe('#/h2h')
+    expect(routeHref({ view: 'h2h', mode: 'drivers', pick: 'ANT-VER' })).toBe('#/h2h/pilotos/ANT-VER')
+    expect(routeHref({ view: 'h2h', mode: 'teams', pick: null })).toBe('#/h2h/equipes')
+  })
+
   it('leva os pilotos em foco e as novas âncoras da sessão', () => {
     const route = parseRoute('#/sessao/2026/21-las-vegas/R/estrategia?foco=VER,NOR,xx')
     expect(route).toEqual({ view: 'session', path: '2026/21-las-vegas/R', tab: 'strategy', focus: ['VER', 'NOR'] })

@@ -8,6 +8,7 @@ import type {
   Lap,
   Outlines,
   Circuits,
+  H2HFile,
   RaceControlMessage,
   SessionMeta,
   Standings,
@@ -79,6 +80,8 @@ export const loadResults = (path: string) => getJson<DriverResult[]>(`${path}/re
 export const loadLaps = (path: string) => getJson<Lap[]>(`${path}/laps.json`)
 /** Traçados simplificados da temporada; null se ainda não exportados. */
 export const loadOutlines = (year: number) => getJson<Outlines>(`${year}/outlines.json`).catch(() => null)
+/** Confrontos da temporada (tela H2H); null se ainda não exportados. */
+export const loadH2H = (year: number) => getJson<H2HFile>(`${year}/h2h.json`).catch(() => null)
 /** Traçados geográficos da temporada (mapa do calendário); null se ainda não exportados. */
 export const loadCircuits = (year: number) => getJson<Circuits>(`${year}/circuits.json`).catch(() => null)
 export const loadTrack = (path: string) => getJson<Track>(`${path}/track.json`)
