@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import photo from '../assets/guide/volante-alpine-2021.jpg'
 import {
   PHOTO_ASPECT,
-  PHOTO_CREDIT,
+  photoCredit,
   WHEEL_CONTROLS,
   WHEEL_GROUPS,
   markPosition,
@@ -10,6 +10,7 @@ import {
   zoomTo,
   type WheelControl,
 } from './wheel'
+import { t } from '../lib/i18n'
 
 const TOUR_MS = 4200
 const PHONE_MAX = 600
@@ -154,7 +155,12 @@ export default function WheelViewer() {
               className="wh-photo"
               style={zoom ? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`, ['--s' as string]: zoom.scale } : undefined}
             >
-              <img src={photo} alt="Volante de F1 da Alpine, temporada 2021, visto de frente" draggable={false} onClick={onPhoto} />
+              <img
+                src={photo}
+                alt={t('Volante de F1 da Alpine, temporada 2021, visto de frente', 'Alpine F1 steering wheel, 2021 season, seen from the front')}
+                draggable={false}
+                onClick={onPhoto}
+              />
               {WHEEL_CONTROLS.map((c) => (
                 <span
                   key={c.id}
@@ -185,13 +191,13 @@ export default function WheelViewer() {
           </div>
           {!zoom && (
             <div className="wh-hint">
-              <span className="desk">Clique num número ou direto no botão</span>
-              <span className="touch">Toque num ponto vermelho</span>
+              <span className="desk">{t('Clique num número ou direto no botão', 'Click a number or the button itself')}</span>
+              <span className="touch">{t('Toque num ponto vermelho', 'Tap a red dot')}</span>
             </div>
           )}
           <div className="wh-tools">
             <button type="button" className={`wh-tbtn ${marks ? 'primary' : ''}`} onClick={() => setMarks((m) => !m)} aria-pressed={marks}>
-              Números
+              {t('Números', 'Numbers')}
             </button>
             <button
               type="button"
@@ -202,11 +208,11 @@ export default function WheelViewer() {
                 setTouring(true)
               }}
             >
-              {touring ? '❚❚ Parar' : '▶ Tour'}
+              {touring ? t('❚❚ Parar', '❚❚ Stop') : '▶ Tour'}
             </button>
             {zoom && (
               <button type="button" className="wh-tbtn" onClick={close}>
-                ⤺ Ver inteiro
+                {t('⤺ Ver inteiro', '⤺ Show all')}
               </button>
             )}
           </div>
@@ -226,7 +232,7 @@ export default function WheelViewer() {
             />
           )}
         </div>
-        <div className="wh-credit">{PHOTO_CREDIT}</div>
+        <div className="wh-credit">{photoCredit()}</div>
       </div>
       <div className="wh-side">
         {WHEEL_GROUPS.map((g) => (
@@ -284,35 +290,35 @@ function Explanation({ ref, control: c, index, phone, drag, onClose, onStep, tou
       <header>
         <span className="n">{index + 1}</span>
         <h5>{c.name}</h5>
-        <button type="button" className="x" onClick={onClose} aria-label="Fechar">
+        <button type="button" className="x" onClick={onClose} aria-label={t('Fechar', 'Close')}>
           ×
         </button>
       </header>
       {c.rule && <span className="wh-rule">{c.rule}</span>}
       <p>
-        <b>O que é</b>
+        <b>{t('O que é', 'What it is')}</b>
         {c.what}
       </p>
       <p>
-        <b>Como funciona</b>
+        <b>{t('Como funciona', 'How it works')}</b>
         {c.does}
       </p>
       <p className="ex">
-        <b>Na pista</b>
+        <b>{t('Na pista', 'On track')}</b>
         {c.example}
       </p>
       <div className="wh-when">
-        Quando usa: <span>{c.when}</span>
+        {t('Quando usa:', 'When it’s used:')} <span>{c.when}</span>
       </div>
       <footer>
         <button type="button" onClick={() => onStep(-1)}>
-          ‹ Anterior
+          ‹ {t('Anterior', 'Previous')}
         </button>
         <span>
-          {index + 1} de {WHEEL_CONTROLS.length}
+          {index + 1} {t('de', 'of')} {WHEEL_CONTROLS.length}
         </span>
         <button type="button" onClick={() => onStep(1)}>
-          Próximo ›
+          {t('Próximo', 'Next')} ›
         </button>
       </footer>
     </div>

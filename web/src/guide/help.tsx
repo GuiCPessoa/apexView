@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 // Botão "?" dos gráficos: abre a explicação de um tema do Guia por cima da tela atual (ver GuideHost).
 export const GUIDE_EVENT = 'apexview:guide'
 
@@ -14,8 +15,8 @@ export function HelpButton({ topic }: { topic: string }) {
         e.stopPropagation()
         openGuide(topic)
       }}
-      aria-label="O que é isso? Abre a explicação do Guia"
-      title="O que é isso?"
+      aria-label={t('O que é isso? Abre a explicação do Guia', 'What is this? Opens the Guide explainer')}
+      title={t('O que é isso?', 'What is this?')}
     >
       ?
     </button>

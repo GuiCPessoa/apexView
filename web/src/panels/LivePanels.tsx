@@ -9,6 +9,7 @@ import type { Projection } from '../lib/replay'
 import { COMPOUND } from '../lib/tyres'
 import type { WeatherSample } from '../types/data'
 import type { LiveDominance, LiveDriver, LiveSector, LiveSnapshot, LiveTimed } from '../types/live'
+import { t } from '../lib/i18n'
 
 const bestClass = (best: 'overall' | 'personal' | null | undefined) => (best === 'overall' ? 'fastest' : best === 'personal' ? 'personal' : '')
 
@@ -90,8 +91,8 @@ export function DriverCard({ d, slot, color }: { d: LiveDriver | null; slot: 'A'
   const area = slot === 'A' ? 'lv-drv-a' : 'lv-drv-b'
   if (!d) {
     return (
-      <Box title={`Piloto ${slot}`} className={`lv-drv ${area}`}>
-        <p className="muted">Clique num piloto na torre ou no mapa.</p>
+      <Box title={`${t('Piloto', 'Driver')} ${slot}`} className={`lv-drv ${area}`}>
+        <p className="muted">{t('Clique num piloto na torre ou no mapa.', 'Click a driver in the tower or on the map.')}</p>
       </Box>
     )
   }
@@ -107,15 +108,15 @@ export function DriverCard({ d, slot, color }: { d: LiveDriver | null; slot: 'A'
           </div>
           <div className="drv-team">
             #{d.number} · {d.team}
-            {d.inPit && <span className="pit-badge">BOX</span>}
-            {d.pitOut && !d.inPit && <span className="pit-badge out">SAÍDA</span>}
+            {d.inPit && <span className="pit-badge">{t('BOX', 'PIT')}</span>}
+            {d.pitOut && !d.inPit && <span className="pit-badge out">{t('SAÍDA', 'OUT')}</span>}
           </div>
         </div>
         <div className="drv-pos">
           <span className="drv-slot" style={{ background: color }}>
             {slot}
           </span>
-          {out ? <span className="drv-out">{d.retired ? 'Abandono' : 'Parado'}</span> : `P${d.position ?? '—'}`}
+          {out ? <span className="drv-out">{d.retired ? t('Abandono', 'Retired') : t('Parado', 'Stopped')}</span> : `P${d.position ?? '—'}`}
         </div>
       </div>
       <div className="drv-live">
@@ -126,16 +127,16 @@ export function DriverCard({ d, slot, color }: { d: LiveDriver | null; slot: 'A'
         <div className="drv-meters">
           <span>RPM</span>
           <Meter k={(d.rpm ?? 0) / 13000} className="rpm" color={color} />
-          <span>Acel.</span>
+          <span>{t('Acel.', 'Thr.')}</span>
           <Meter k={(d.throttle ?? 0) / 100} className="throttle" />
-          <span>Freio</span>
+          <span>{t('Freio', 'Brake')}</span>
           <Meter k={d.brake ? 1 : 0} className="brake" />
         </div>
         <span className={`drs-chip ${d.drs ? 'on' : ''}`}>DRS</span>
       </div>
       <div className="drv-kv">
         <div>
-          <span className="lbl">Líder</span>
+          <span className="lbl">{t('Líder', 'Leader')}</span>
           <b className="mono">{leader || out ? '—' : decimal(formatLiveGap(d.gap))}</b>
         </div>
         <div>
@@ -143,26 +144,26 @@ export function DriverCard({ d, slot, color }: { d: LiveDriver | null; slot: 'A'
           <b className="mono">{leader || out ? '—' : decimal(formatLiveGap(d.interval))}</b>
         </div>
         <div>
-          <span className="lbl">Pneu</span>
+          <span className="lbl">{t('Pneu', 'Tyre')}</span>
           <b>
             <Tyre compound={d.compound} /> <span className="mono">{d.tyreAge ?? ''}</span>
             <small className="muted"> · {d.pits ?? 0}p</small>
           </b>
         </div>
         <div>
-          <span className="lbl">Última</span>
+          <span className="lbl">{t('Última', 'Last')}</span>
           <b>
             <Timed t={d.lastLap} />
           </b>
         </div>
         <div>
-          <span className="lbl">Melhor</span>
+          <span className="lbl">{t('Melhor', 'Best')}</span>
           <b>
             <Timed t={d.bestLap} />
           </b>
         </div>
         <div>
-          <span className="lbl">Reta</span>
+          <span className="lbl">{t('Reta', 'Speed trap')}</span>
           <b className={`mono ${bestClass(d.topSpeed?.best)}`}>{d.topSpeed ? d.topSpeed.value : '—'}</b>
         </div>
       </div>
@@ -199,14 +200,16 @@ const TowerRow = memo(
               {slot}
             </span>
           )}
-          {d.inPit && <span className="pit-badge">BOX</span>}
-          {d.pitOut && !d.inPit && <span className="pit-badge out">SAÍDA</span>}
+          {d.inPit && <span className="pit-badge">{t('BOX', 'PIT')}</span>}
+          {d.pitOut && !d.inPit && <span className="pit-badge out">{t('SAÍDA', 'OUT')}</span>}
         </td>
         <td className="t-gap mono">
           {close && <span className="t-drs">DRS</span>}
           {leader || out ? '' : decimal(formatLiveGap(d.interval))}
         </td>
-        <td className="t-gap mono">{out ? (d.retired ? 'Abandono' : 'Parado') : leader ? 'Líder' : decimal(formatLiveGap(d.gap))}</td>
+        <td className="t-gap mono">
+          {out ? (d.retired ? t('Abandono', 'Retired') : t('Parado', 'Stopped')) : leader ? t('Líder', 'Leader') : decimal(formatLiveGap(d.gap))}
+        </td>
         <td className="t-lap">{!out && <Timed t={d.lastLap} />}</td>
         <td className="t-secs">
           {[0, 1, 2].map((i) => (
@@ -244,12 +247,12 @@ export function LiveTower({
         <thead>
           <tr>
             <th className="t-pos">P</th>
-            <th className="t-drv">Piloto</th>
+            <th className="t-drv">{t('Piloto', 'Driver')}</th>
             <th className="t-gap">Int.</th>
-            <th className="t-gap">Líder</th>
-            <th className="t-lap">Última</th>
-            <th className="t-secs">Setores</th>
-            <th className="t-tyre">Pneu</th>
+            <th className="t-gap">{t('Líder', 'Leader')}</th>
+            <th className="t-lap">{t('Última', 'Last')}</th>
+            <th className="t-secs">{t('Setores', 'Sectors')}</th>
+            <th className="t-tyre">{t('Pneu', 'Tyre')}</th>
           </tr>
         </thead>
         <tbody>
@@ -275,7 +278,7 @@ const SPARK_H = 64
 
 /** Diferença entre os dois pilotos nas últimas voltas (B atrás de A = positivo). */
 export function DuelSpark({ series, color }: { series: [number, number][]; color: string }) {
-  if (series.length < 2) return <p className="muted lv-note">A tendência aparece depois de duas voltas dos dois.</p>
+  if (series.length < 2) return <p className="muted lv-note">{t('A tendência aparece depois de duas voltas dos dois.', 'The trend appears after two laps from both.')}</p>
   const vals = series.map((p) => p[1])
   const lo = Math.min(0, ...vals)
   const hi = Math.max(1.2, ...vals)
@@ -312,8 +315,8 @@ export function DuelBox({
 }) {
   if (!a || !b) {
     return (
-      <Box title="Duelo" className="lv-duel">
-        <p className="muted">Escolha dois pilotos para comparar.</p>
+      <Box title={t('Duelo', 'Duel')} className="lv-duel">
+        <p className="muted">{t('Escolha dois pilotos para comparar.', 'Pick two drivers to compare.')}</p>
       </Box>
     )
   }
@@ -336,7 +339,7 @@ export function DuelBox({
   }
   const s3 = (v: number) => v.toFixed(3)
   return (
-    <Box title="Duelo" className="lv-duel" help="ultrapassagem" aside={isRace ? 'na pista' : 'na melhor volta'}>
+    <Box title={t('Duelo', 'Duel')} className="lv-duel" help="ultrapassagem" aside={isRace ? t('na pista', 'on track') : t('na melhor volta', 'on best lap')}>
       <div className="duel-vs">
         <span style={{ color: ca }}>
           {a.driver} <em>P{a.position ?? '—'}</em>
@@ -352,15 +355,16 @@ export function DuelBox({
       </div>
       <div className="duel-sub">
         {gap == null ? (
-          'sem diferença em tempo (volta de atraso ou sem volta)'
+          t('sem diferença em tempo (volta de atraso ou sem volta)', 'no time gap (lapped or no lap)')
         ) : (
           <>
-            <b style={{ color: ahead === a ? ca : cb }}>{ahead?.driver}</b> na frente
+            <b style={{ color: ahead === a ? ca : cb }}>{ahead?.driver}</b> {t('na frente', 'ahead')}
             {isRace && trend != null && Math.abs(trend) >= 0.05 && (
               <>
                 {' · '}
                 <span className={trend < 0 ? 'up' : 'down'}>
-                  {trend < 0 ? '▼' : '▲'} {s3(Math.abs(trend))} s em {series.length - 1} {series.length - 1 === 1 ? 'volta' : 'voltas'}
+                  {trend < 0 ? '▼' : '▲'} {s3(Math.abs(trend))} s {t('em', 'over')} {series.length - 1}{' '}
+                  {series.length - 1 === 1 ? t('volta', 'lap') : t('voltas', 'laps')}
                 </span>
               </>
             )}
@@ -370,17 +374,17 @@ export function DuelBox({
       {isRace && <DuelSpark series={series} color={cb} />}
       <table className="duel-table">
         <tbody>
-          {row('Última', a.lastLap?.time, b.lastLap?.time, formatLapTime)}
-          {!isRace && row('Melhor', a.bestLap?.time, b.bestLap?.time, formatLapTime)}
+          {row(t('Última', 'Last'), a.lastLap?.time, b.lastLap?.time, formatLapTime)}
+          {!isRace && row(t('Melhor', 'Best'), a.bestLap?.time, b.bestLap?.time, formatLapTime)}
           {row('S1', sec(a.sectors[0]), sec(b.sectors[0]), s3)}
           {row('S2', sec(a.sectors[1]), sec(b.sectors[1]), s3)}
           {row('S3', sec(a.sectors[2]), sec(b.sectors[2]), s3)}
-          {row('Reta', a.topSpeed?.value, b.topSpeed?.value, String, true)}
+          {row(t('Reta', 'Speed trap'), a.topSpeed?.value, b.topSpeed?.value, String, true)}
           <tr>
             <td>
               <Tyre compound={a.compound} /> {a.tyreAge ?? ''}
             </td>
-            <td className="k">Pneu</td>
+            <td className="k">{t('Pneu', 'Tyre')}</td>
             <td>
               {b.tyreAge ?? ''} <Tyre compound={b.compound} />
             </td>
@@ -411,35 +415,35 @@ export const WeatherBox = memo(function WeatherBox({ w, history }: { w: LiveSnap
       .join('')
   }, [history])
   return (
-    <Box title="Clima" className="lv-wx" aside={w ? (w.rainfall ? 'chovendo' : 'sem chuva') : undefined}>
+    <Box title={t('Clima', 'Weather')} className="lv-wx" aside={w ? (w.rainfall ? t('chovendo', 'raining') : t('sem chuva', 'dry')) : undefined}>
       {!w ? (
-        <p className="muted">Sem dados de clima ainda.</p>
+        <p className="muted">{t('Sem dados de clima ainda.', 'No weather data yet.')}</p>
       ) : (
         <>
           <div className="wx-2">
             <div>
-              <span className="lbl">Pista</span>
+              <span className="lbl">{t('Pista', 'Track')}</span>
               <b>
                 {num(w.trackTemp)}
                 <span>°C</span>
               </b>
             </div>
             <div>
-              <span className="lbl">Ar</span>
+              <span className="lbl">{t('Ar', 'Air')}</span>
               <b>
                 {num(w.airTemp)}
                 <span>°C</span>
               </b>
             </div>
             <div>
-              <span className="lbl">Umidade</span>
+              <span className="lbl">{t('Umidade', 'Humidity')}</span>
               <b>
                 {num(w.humidity, 0)}
                 <span>%</span>
               </b>
             </div>
             <div>
-              <span className="lbl">Vento</span>
+              <span className="lbl">{t('Vento', 'Wind')}</span>
               <b>
                 {w.windSpeed == null ? '—' : Math.round(w.windSpeed * 3.6)}
                 <span>km/h{w.windDirection != null ? ` ${windLabel(w.windDirection)}` : ''}</span>
@@ -448,7 +452,7 @@ export const WeatherBox = memo(function WeatherBox({ w, history }: { w: LiveSnap
           </div>
           {line && (
             <div className="wx-curve">
-              <span className="lbl">Temperatura da pista na sessão</span>
+              <span className="lbl">{t('Temperatura da pista na sessão', 'Track temperature over the session')}</span>
               <svg viewBox={`0 0 ${WX_W} ${WX_H}`} preserveAspectRatio="none" aria-hidden="true">
                 <path d={line} fill="none" stroke="#f59e0b" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
               </svg>
@@ -485,11 +489,18 @@ export const DominanceMap = memo(function DominanceMap({ outline, proj, dominanc
   const total = dominance?.owners.length ?? 0
 
   if (!dominance || total === 0) {
-    return <p className="muted loading">O domínio aparece quando o feed manda os mini setores (depois da primeira volta de alguém).</p>
+    return (
+      <p className="muted loading">
+        {t(
+          'O domínio aparece quando o feed manda os mini setores (depois da primeira volta de alguém).',
+          'Dominance appears once the feed sends mini sectors (after someone’s first lap).',
+        )}
+      </p>
+    )
   }
   return (
     <div className="dominance">
-      <svg viewBox={proj.viewBox} className="track-map" role="img" aria-label="Domínio da pista por mini setor">
+      <svg viewBox={proj.viewBox} className="track-map" role="img" aria-label={t('Domínio da pista por mini setor', 'Track dominance by mini sector')}>
         <polygon points={pts.map((p) => p.join(',')).join(' ')} fill="none" className="dom-casing" strokeWidth={w * 1.9} />
         {spans.map((s, i) => (
           <polyline
@@ -500,7 +511,7 @@ export const DominanceMap = memo(function DominanceMap({ outline, proj, dominanc
             strokeWidth={w}
             strokeLinejoin="round"
           >
-            <title>{`Mini setor ${i + 1}: ${s.owner ?? 'ninguém ainda'}`}</title>
+            <title>{`${t('Mini setor', 'Mini sector')} ${i + 1}: ${s.owner ?? t('ninguém ainda', 'nobody yet')}`}</title>
           </polyline>
         ))}
         {sectorEnds.map((g, j) => {
@@ -531,7 +542,11 @@ export const DominanceMap = memo(function DominanceMap({ outline, proj, dominanc
             </span>
           </div>
         ))}
-        {ranking.length > 6 && <span className="muted lv-note">+ {ranking.length - 6} pilotos com menos mini setores</span>}
+        {ranking.length > 6 && (
+          <span className="muted lv-note">
+            {t(`+ ${ranking.length - 6} pilotos com menos mini setores`, `+ ${ranking.length - 6} drivers with fewer mini sectors`)}
+          </span>
+        )}
       </div>
       <div className="dom-strip" aria-hidden="true">
         {dominance.owners.map((o, i) => (
@@ -539,7 +554,7 @@ export const DominanceMap = memo(function DominanceMap({ outline, proj, dominanc
             key={i}
             className={i === dominance.sizes[0] || i === dominance.sizes[0] + dominance.sizes[1] ? 'gap-before' : undefined}
             style={{ background: o ? colors.get(o) : 'var(--tie, #5d5d68)' }}
-            title={`Mini setor ${i + 1}: ${o ?? 'ninguém ainda'}`}
+            title={`${t('Mini setor', 'Mini sector')} ${i + 1}: ${o ?? t('ninguém ainda', 'nobody yet')}`}
           />
         ))}
       </div>

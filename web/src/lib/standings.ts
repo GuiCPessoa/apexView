@@ -1,4 +1,5 @@
 import type { Calendar, CalendarRound, Standings } from '../types/data'
+import { t } from './i18n'
 
 // Máximo de pontos por fim de semana (sem ponto extra de volta mais rápida, desde 2025)
 const RACE = { driver: 25, team: 25 + 18 }
@@ -49,9 +50,9 @@ export function raceStart(r: CalendarRound): Date | null {
 export function daysUntil(date: Date, now: Date): string {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
   const days = Math.round((day(date) - day(now)) / 864e5)
-  if (days <= 0) return 'hoje'
-  if (days === 1) return 'amanhã'
-  return `em ${days} dias`
+  if (days <= 0) return t('hoje', 'today')
+  if (days === 1) return t('amanhã', 'tomorrow')
+  return t(`em ${days} dias`, `in ${days} days`)
 }
 
 /** Afasta rótulos verticais (px) para não se sobreporem, mantendo a ordem de entrada. */

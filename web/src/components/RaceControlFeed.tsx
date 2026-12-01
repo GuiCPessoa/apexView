@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from 'react'
 import { RC_KINDS, DEFAULT_RC_KINDS, countByKind, flagClass, visibleMessages, type RcKind } from '../lib/raceControl'
 import type { RaceControlMessage } from '../types/data'
+import { t } from '../lib/i18n'
 
 interface Props {
   messages: RaceControlMessage[]
@@ -34,7 +35,7 @@ export default memo(function RaceControlFeed({ messages, count, formatTime, onPi
 
   return (
     <>
-      <div className="rc-filters" role="group" aria-label="Tipos de mensagem">
+      <div className="rc-filters" role="group" aria-label={t('Tipos de mensagem', 'Message types')}>
         {RC_KINDS.filter((k) => counts[k.kind] > 0 || kinds.has(k.kind)).map((k) => (
           <button
             key={k.kind}
@@ -48,7 +49,7 @@ export default memo(function RaceControlFeed({ messages, count, formatTime, onPi
       </div>
       <ol className="rc-list" aria-live="polite">
         {shown.length === 0 && (
-          <li className="muted">{messages.length === 0 ? 'Nenhuma mensagem ainda.' : 'Nenhuma mensagem com estes filtros.'}</li>
+          <li className="muted">{messages.length === 0 ? t('Nenhuma mensagem ainda.', 'No messages yet.') : t('Nenhuma mensagem com estes filtros.', 'No messages match these filters.')}</li>
         )}
         {shown.map((m, i) => {
           const about = m.driver != null && focus.includes(m.driver)
@@ -57,11 +58,11 @@ export default memo(function RaceControlFeed({ messages, count, formatTime, onPi
               key={`${m.time}-${m.message}`}
               className={`${i === 0 && count != null ? 'latest' : ''} ${about ? 'focused' : ''} ${onPick ? 'pickable' : ''}`}
               onClick={onPick ? () => onPick(m) : undefined}
-              title={onPick ? 'Ir para este momento do replay' : undefined}
+              title={onPick ? t('Ir para este momento do replay', 'Jump to this moment in the replay') : undefined}
             >
               <span className="rc-meta">
                 {formatTime(m)}
-                {m.lap ? ` · V${m.lap}` : ''}
+                {m.lap ? ` · ${t('V', 'L')}${m.lap}` : ''}
               </span>
               {m.flag && <span className={`rc-flag ${flagClass(m.flag)}`}>{m.flag}</span>}
               {m.status && !m.flag && <span className="rc-flag">{m.status}</span>}
@@ -72,7 +73,7 @@ export default memo(function RaceControlFeed({ messages, count, formatTime, onPi
                     e.stopPropagation()
                     onToggle(m.driver!)
                   }}
-                  title="Pôr o piloto em foco"
+                  title={t('Pôr o piloto em foco', 'Focus on this driver')}
                 >
                   <i style={{ background: teamColors.get(m.driver) ?? 'var(--muted)' }} />
                   {m.driver}

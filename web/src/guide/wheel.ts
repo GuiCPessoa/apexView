@@ -1,13 +1,31 @@
 // Volante do Guia: foto real (Alpine, temporada 2021, domínio público) e os comandos marcados nela.
 // Posições em % da foto recortada (900 × 616): x, y = centro; w = largura do anel; h = altura, se retangular.
 // Só entram comandos com o nome escrito no volante: os sem rótulo ficam de fora para não explicarmos no chute.
+// Os textos em inglês ficam em wheel.en.ts; cada campo de texto devolve o idioma atual do site.
+import { getLang, t } from '../lib/i18n'
+import { WHEEL_EN, type WheelText } from './wheel.en'
 
 export type WheelGroup = 'drive' | 'setup' | 'team'
 
 export const WHEEL_GROUPS: { id: WheelGroup; label: string }[] = [
-  { id: 'drive', label: 'Pilotagem' },
-  { id: 'setup', label: 'Ajustes do carro' },
-  { id: 'team', label: 'Box e equipe' },
+  {
+    id: 'drive',
+    get label() {
+      return t('Pilotagem', 'Driving')
+    },
+  },
+  {
+    id: 'setup',
+    get label() {
+      return t('Ajustes do carro', 'Car settings')
+    },
+  },
+  {
+    id: 'team',
+    get label() {
+      return t('Box e equipe', 'Pits and team')
+    },
+  },
 ]
 
 export interface WheelControl {
@@ -32,7 +50,11 @@ export interface WheelControl {
 }
 
 export const PHOTO_ASPECT = 900 / 616
-export const PHOTO_CREDIT = 'Foto: Declan M. Martin, GP dos EUA de 2021 · domínio público, via Wikimedia Commons'
+export const photoCredit = () =>
+  t(
+    'Foto: Declan M. Martin, GP dos EUA de 2021 · domínio público, via Wikimedia Commons',
+    'Photo: Declan M. Martin, 2021 United States GP · public domain, via Wikimedia Commons',
+  )
 
 export const WHEEL_CONTROLS: WheelControl[] = [
   // pilotagem
@@ -141,6 +163,19 @@ export const WHEEL_CONTROLS: WheelControl[] = [
     example: 'A equipe manda no visor "BOX NESTA VOLTA?" e o piloto confirma apertando OK.',
   },
 ]
+
+// cada texto do comando segue o idioma do site (a ordem, as posições e os ids não mudam)
+const TEXT_KEYS: (keyof WheelText)[] = ['name', 'short', 'when', 'rule', 'what', 'does', 'example']
+for (const c of WHEEL_CONTROLS) {
+  for (const key of TEXT_KEYS) {
+    const pt = c[key]
+    if (pt == null) continue
+    Object.defineProperty(c, key, {
+      enumerable: true,
+      get: () => (getLang() === 'en' ? (WHEEL_EN[c.id]?.[key] ?? pt) : pt),
+    })
+  }
+}
 
 /** Posição do número de um comando (em % da foto). */
 export function markPosition(c: WheelControl): [number, number] {

@@ -8,6 +8,7 @@ import { gapsByLap, positionsByLap, stintsOf, type PitStop, type RaceDriver } fr
 import { compoundsUsed, finishes } from '../lib/sessionSummary'
 import { COMPOUND } from '../lib/tyres'
 import type { DriverResult, Lap } from '../types/data'
+import { ord, t } from '../lib/i18n'
 
 // marcações do eixo de voltas só em números inteiros
 const LAP_INCRS = [1, 2, 5, 10, 20, 50]
@@ -56,13 +57,13 @@ export function RaceResults({
         <thead>
           <tr>
             <th className="num">Pos</th>
-            <th>Piloto</th>
-            <th className="num" title="Posições ganhas ou perdidas desde o grid">
+            <th>{t('Piloto', 'Driver')}</th>
+            <th className="num" title={t('Posições ganhas ou perdidas desde o grid', 'Places gained or lost since the grid')}>
               Grid
             </th>
-            <th className="num">Diferença</th>
-            <th className="num hide-sm">Melhor volta</th>
-            <th className="hide-sm">Pneus</th>
+            <th className="num">{t('Diferença', 'Gap')}</th>
+            <th className="num hide-sm">{t('Melhor volta', 'Best lap')}</th>
+            <th className="hide-sm">{t('Pneus', 'Tyres')}</th>
             <th className="num">Pts</th>
           </tr>
         </thead>
@@ -212,7 +213,7 @@ export function PositionsChart({
 
   const options = useCallback(
     (): Omit<uPlot.Options, 'width' | 'height'> => {
-      const t = chartTheme()
+      const theme = chartTheme()
       return {
         legend: { show: false },
         padding: [8, 44, 0, 0],
@@ -221,22 +222,22 @@ export function PositionsChart({
         scales: { x: { time: false, range: [0, n] }, y: { range: [0.5, count + 0.5], dir: -1 } },
         axes: [
           {
-            stroke: t.axis,
-            grid: { stroke: t.grid, width: 1 },
-            ticks: { stroke: t.grid },
+            stroke: theme.axis,
+            grid: { stroke: theme.grid, width: 1 },
+            ticks: { stroke: theme.grid },
             incrs: LAP_INCRS,
             values: (_u, vals) => vals.map((v) => (v === 0 ? 'Grid' : String(v))),
           },
           {
-            stroke: t.axis,
-            grid: { stroke: t.grid, width: 1 },
-            ticks: { stroke: t.grid },
+            stroke: theme.axis,
+            grid: { stroke: theme.grid, width: 1 },
+            ticks: { stroke: theme.grid },
             size: 32,
             splits: () => Array.from({ length: count }, (_, i) => i + 1),
             values: (_u, vals) => vals.map((v) => (v === 1 || v % 5 === 0 ? String(v) : '')),
           },
         ],
-        series: [{ label: 'Volta' }, ...drivers.map((d) => seriesFor(d, focus))],
+        series: [{ label: t('Volta', 'Lap') }, ...drivers.map((d) => seriesFor(d, focus))],
         plugins: [lapBandsPlugin(bands), endLabelsPlugin(drivers), clickToFocus(drivers, toggleRef)],
         hooks: {
           setSeries: [(_u, idx) => setHover((f) => ({ ...f, driver: idx ? drivers[idx - 1].driver : null }))],
@@ -259,17 +260,21 @@ export function PositionsChart({
               <i style={{ background: fd.color }} /> <b>{fd.driver}</b>
             </span>
             <span className="muted">
-              Largou {fr.gridPosition ? `em ${fr.gridPosition}º` : 'do pit lane'} ·{' '}
-              {/^\d+$/.test(fr.classifiedPosition ?? '') ? `terminou em ${fr.position}º` : `não terminou (${fr.status})`}
+              {fr.gridPosition ? t(`Largou em ${fr.gridPosition}º`, `Started P${fr.gridPosition}`) : t('Largou do pit lane', 'Started from the pit lane')} ·{' '}
+              {/^\d+$/.test(fr.classifiedPosition ?? '')
+                ? t(`terminou em ${fr.position}º`, `finished P${fr.position}`)
+                : t(`não terminou (${fr.status})`, `did not finish (${fr.status})`)}
             </span>
             {hover.lap != null && row && row[hover.lap] != null && (
               <span>
-                {hover.lap === 0 ? 'Grid' : `Volta ${hover.lap}`}: <b>{row[hover.lap]}º</b>
+                {hover.lap === 0 ? 'Grid' : `${t('Volta', 'Lap')} ${hover.lap}`}: <b>{ord(row[hover.lap])}</b>
               </span>
             )}
           </>
         ) : (
-          <span className="muted">Passe o mouse perto de uma linha para ver o piloto; clique para pôr em foco.</span>
+          <span className="muted">
+            {t('Passe o mouse perto de uma linha para ver o piloto; clique para pôr em foco.', 'Hover near a line to see the driver; click to focus.')}
+          </span>
         )}
       </div>
       <UPlotChart options={options} data={data} height={Math.max(360, count * 21)} cursorLap={cursorLap} />
@@ -314,7 +319,7 @@ export function Strategy({
                       key={`${s.stint}-${s.startLap}`}
                       className={`stint ${c.className} ${used ? 'used' : ''}`}
                       style={{ left: `${((s.startLap - 1) / n) * 100}%`, width: `${(len / n) * 100}%` }}
-                      title={`${c.label} ${used ? `usado (${s.startLife} voltas)` : 'novo'} · voltas ${s.startLap}–${s.endLap} (${len})`}
+                      title={`${c.label} ${used ? t(`usado (${s.startLife} voltas)`, `used (${s.startLife} laps)`) : t('novo', 'new')} · ${t('voltas', 'laps')} ${s.startLap}–${s.endLap} (${len})`}
                     >
                       {len}
                     </span>
@@ -344,9 +349,9 @@ export function Strategy({
             </span>
           ))}
         <span>
-          <i className="stint hard used" /> Jogo usado
+          <i className="stint hard used" /> {t('Jogo usado', 'Used set')}
         </span>
-        <span className="muted">Número = voltas no stint</span>
+        <span className="muted">{t('Número = voltas no stint', 'Number = laps in the stint')}</span>
       </div>
     </div>
   )
@@ -382,7 +387,7 @@ export function GapsChart({
 
   const options = useCallback(
     (): Omit<uPlot.Options, 'width' | 'height'> => {
-      const t = chartTheme()
+      const theme = chartTheme()
       return {
         legend: { show: false },
         padding: [8, 44, 0, 0],
@@ -404,16 +409,16 @@ export function GapsChart({
           },
         },
         axes: [
-          { stroke: t.axis, grid: { stroke: t.grid, width: 1 }, ticks: { stroke: t.grid }, incrs: LAP_INCRS },
+          { stroke: theme.axis, grid: { stroke: theme.grid, width: 1 }, ticks: { stroke: theme.grid }, incrs: LAP_INCRS },
           {
-            stroke: t.axis,
-            grid: { stroke: t.grid, width: 1 },
-            ticks: { stroke: t.grid },
+            stroke: theme.axis,
+            grid: { stroke: theme.grid, width: 1 },
+            ticks: { stroke: theme.grid },
             size: 44,
             values: (_u, vals) => vals.map((v) => `${v} s`),
           },
         ],
-        series: [{ label: 'Volta' }, ...drivers.map((d) => seriesFor(d, focus, { show: visible.has(d.driver) }))],
+        series: [{ label: t('Volta', 'Lap') }, ...drivers.map((d) => seriesFor(d, focus, { show: visible.has(d.driver) }))],
         plugins: [lapBandsPlugin(bands), endLabelsPlugin(drivers)],
       }
     },
@@ -444,15 +449,18 @@ export function GapsChart({
           </button>
         ))}
         <button className="chip ghost" onClick={() => setPicked(new Set(drivers.map((d) => d.driver)))}>
-          Todos
+          {t('Todos', 'All')}
         </button>
         <button className="chip ghost" onClick={() => setPicked(new Set())}>
-          Nenhum
+          {t('Nenhum', 'None')}
         </button>
       </div>
       <UPlotChart options={options} data={data} height={320} cursorLap={cursorLap} />
       <p className="foot">
-        Diferença medida na linha de chegada a cada volta. Arraste no gráfico para dar zoom; duplo clique volta ao normal.
+        {t(
+          'Diferença medida na linha de chegada a cada volta. Arraste no gráfico para dar zoom; duplo clique volta ao normal.',
+          'Gap measured at the finish line on every lap. Drag on the chart to zoom; double-click to reset.',
+        )}
       </p>
     </>
   )
@@ -472,16 +480,16 @@ export function PitTable({
     sort === 'lap' ? a.lap - b.lap : (a.pitLaneTime ?? Infinity) - (b.pitLaneTime ?? Infinity),
   )
   const color = (d: string) => drivers.find((x) => x.driver === d)?.color ?? 'var(--muted)'
-  if (stops.length === 0) return <p className="muted">Nenhum pit stop nesta sessão.</p>
+  if (stops.length === 0) return <p className="muted">{t('Nenhum pit stop nesta sessão.', 'No pit stops in this session.')}</p>
   return (
     <div className="scroll-y">
       <table className="compact">
         <thead>
           <tr>
-            <th>Piloto</th>
+            <th>{t('Piloto', 'Driver')}</th>
             <th className="num">
               <button className={`th-sort ${sort === 'lap' ? 'active' : ''}`} onClick={() => setSort('lap')}>
-                Volta
+                {t('Volta', 'Lap')}
               </button>
             </th>
             <th className="num">
@@ -489,7 +497,7 @@ export function PitTable({
                 Pit lane
               </button>
             </th>
-            <th>Pneus</th>
+            <th>{t('Pneus', 'Tyres')}</th>
           </tr>
         </thead>
         <tbody>

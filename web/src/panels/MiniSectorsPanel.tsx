@@ -18,6 +18,7 @@ import { makeProjection } from '../lib/replay'
 import { browserStore } from '../lib/route'
 import { fastestLap } from '../lib/telemetry'
 import type { DriverResult, DriverTelemetry, Lap, LapTelemetry, SessionMeta, Track } from '../types/data'
+import { locale, t } from '../lib/i18n'
 
 interface Props {
   path: string
@@ -30,7 +31,7 @@ interface Props {
 
 const TIE_COLOR = 'var(--tie)'
 const pct = (x: number) => `${Math.round(x * 100)}%`
-const seconds = (x: number) => x.toFixed(3).replace('.', ',')
+const seconds = (x: number) => x.toLocaleString(locale(), { minimumFractionDigits: 3, maximumFractionDigits: 3 })
 
 /** Mini setores dominantes: a volta mais rápida de cada piloto, trecho a trecho, pintada no mapa. */
 export default function MiniSectorsPanel({ path, meta, results, laps, area }: Props) {
@@ -97,15 +98,15 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
 
   return (
     <Card
-      title="Mini setores"
+      title={t('Mini setores', 'Mini sectors')}
       help="telemetria"
       span={area ? undefined : 12}
       area={area}
       id="minisectors"
       aside={
         <>
-          <span className="muted">volta mais rápida de cada um</span>
-          <span className="seg" role="group" aria-label="Número de trechos">
+          <span className="muted">{t('volta mais rápida de cada um', 'each driver’s fastest lap')}</span>
+          <span className="seg" role="group" aria-label={t('Número de trechos', 'Number of segments')}>
             {SECTOR_COUNTS.map((c) => (
               <button
                 key={c}
@@ -130,7 +131,7 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
           {track && summary.sectors.length > 0 ? (
             <SectorMap track={track} sectors={summary.sectors} colors={colors} active={highlighted} onActive={setActive} />
           ) : (
-            <p className="muted loading">{loading ? 'Carregando telemetria…' : 'Sem dados para o mapa.'}</p>
+            <p className="muted loading">{loading ? t('Carregando telemetria…', 'Loading telemetry…') : t('Sem dados para o mapa.', 'No data for the map.')}</p>
           )}
         </div>
         <div className="ms-side">
@@ -142,8 +143,8 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
                 {drivers.length > 1 && (
                   <button
                     type="button"
-                    aria-label={`Tirar ${d} da comparação`}
-                    title="Tirar da comparação"
+                    aria-label={t(`Tirar ${d} da comparação`, `Remove ${d} from the comparison`)}
+                    title={t('Tirar da comparação', 'Remove from the comparison')}
                     onClick={() => setDrivers(drivers.filter((x) => x !== d))}
                   >
                     ×
@@ -155,10 +156,10 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
               <select
                 className="ms-chip ms-add"
                 value=""
-                aria-label="Adicionar piloto"
+                aria-label={t('Adicionar piloto', 'Add driver')}
                 onChange={(e) => e.target.value && setDrivers([...drivers, e.target.value])}
               >
-                <option value="">+ piloto</option>
+                <option value="">{t('+ piloto', '+ driver')}</option>
                 {addable.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -177,7 +178,8 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
                   <span className="ms-name">
                     {driver}
                     <small>
-                      V{lap.lap} · <span className="mono">{formatLapTime(lap.lapTime)}</span>
+                      {t('V', 'L')}
+                      {lap.lap} · <span className="mono">{formatLapTime(lap.lapTime)}</span>
                     </small>
                   </span>
                   <span className="ms-pct">{pct(summary.share[driver])}</span>
@@ -185,7 +187,10 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
                     <span style={{ width: pct(summary.share[driver]), background: colors[driver] }} />
                   </span>
                   <span className="ms-sub">
-                    mais rápido em {summary.count[driver]} de {summary.sectors.length} trechos
+                    {t(
+                      `mais rápido em ${summary.count[driver]} de ${summary.sectors.length} trechos`,
+                      `fastest in ${summary.count[driver]} of ${summary.sectors.length} segments`,
+                    )}
                   </span>
                 </div>
               ))}
@@ -193,7 +198,10 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
                 <div className="ms-row">
                   <span className="ms-bar" style={{ background: TIE_COLOR }} />
                   <span className="ms-name">
-                    Empate<small>diferença &lt; {seconds(TIE_S).replace(/0+$/, '')} s</small>
+                    {t('Empate', 'Tie')}
+                    <small>
+                      {t('diferença', 'gap')} &lt; {seconds(TIE_S).replace(/0+$/, '')} s
+                    </small>
                   </span>
                   <span className="ms-pct muted">{pct(summary.tieShare)}</span>
                 </div>
@@ -201,14 +209,19 @@ export default function MiniSectorsPanel({ path, meta, results, laps, area }: Pr
             </div>
           )}
           {missing.length > 0 && (
-            <p className="muted">Sem telemetria da volta mais rápida de {missing.join(' e ')}.</p>
+            <p className="muted">
+              {t(`Sem telemetria da volta mais rápida de ${missing.join(' e ')}.`, `No fastest-lap telemetry for ${missing.join(' and ')}.`)}
+            </p>
           )}
-          {chosen.length === 1 && ready && <p className="muted">Adicione outro piloto para comparar.</p>}
+          {chosen.length === 1 && ready && <p className="muted">{t('Adicione outro piloto para comparar.', 'Add another driver to compare.')}</p>}
           <p className="ms-note">
             <span aria-hidden="true">ⓘ</span>
             <span>
-              Telemetria a ~4 Hz: cada trecho tem poucas amostras. Use como tendência; diferenças muito pequenas viram{' '}
-              <b>empate</b>.
+              {t(
+                'Telemetria a ~4 Hz: cada trecho tem poucas amostras. Use como tendência; diferenças muito pequenas viram',
+                'Telemetry at ~4 Hz: each segment has few samples. Treat it as a trend; very small gaps count as a',
+              )}{' '}
+              <b>{t('empate', 'tie')}</b>.
             </span>
           </p>
         </div>
@@ -278,7 +291,7 @@ function SectorMap({ track, sectors, colors, active, onActive }: SectorViewProps
 
   return (
     <>
-      <svg viewBox={proj.viewBox} role="img" aria-label="Mapa da pista com o piloto mais rápido em cada trecho">
+      <svg viewBox={proj.viewBox} role="img" aria-label={t('Mapa da pista com o piloto mais rápido em cada trecho', 'Track map with the fastest driver in each segment')}>
         <polygon
           points={pts.map((p) => p.join(',')).join(' ')}
           fill="none"
@@ -347,12 +360,12 @@ function SectorDetail({ track, sector, total, colors }: { track: Track; sector: 
   return (
     <>
       <h4>
-        Trecho {sector.index + 1} de {total}
-        {!sector.winner && <span className="muted"> · empate</span>}
+        {t(`Trecho ${sector.index + 1} de ${total}`, `Segment ${sector.index + 1} of ${total}`)}
+        {!sector.winner && <span className="muted"> · {t('empate', 'tie')}</span>}
       </h4>
       <div className="ms-where">
-        {from.toLocaleString('pt-BR')}–{to.toLocaleString('pt-BR')} m
-        {corners.length > 0 && ` · ${corners.length > 1 ? 'curvas' : 'curva'} ${corners.join(', ')}`}
+        {from.toLocaleString(locale())}–{to.toLocaleString(locale())} m
+        {corners.length > 0 && ` · ${corners.length > 1 ? t('curvas', 'turns') : t('curva', 'turn')} ${corners.join(', ')}`}
       </div>
       <table>
         <tbody>
@@ -363,7 +376,7 @@ function SectorDetail({ track, sector, total, colors }: { track: Track; sector: 
                 {r.driver}
               </td>
               <td className="num mono">{seconds(r.time)} s</td>
-              <td className={`num mono ${i === 0 ? 'muted' : 'down'}`}>{i === 0 ? 'melhor' : `+${seconds(r.time - best)}`}</td>
+              <td className={`num mono ${i === 0 ? 'muted' : 'down'}`}>{i === 0 ? t('melhor', 'best') : `+${seconds(r.time - best)}`}</td>
             </tr>
           ))}
         </tbody>
@@ -377,9 +390,12 @@ function SectorStrip({ track, sectors, colors, active, onActive }: SectorViewPro
   return (
     <div className="ms-strip-wrap" onMouseLeave={() => onActive(null)}>
       <div className="ms-strip-label">
-        <span>Largada</span>
-        <span>volta esticada · {(track.lapLength / 1000).toFixed(2).replace('.', ',')} km</span>
-        <span>Chegada</span>
+        <span>{t('Largada', 'Start')}</span>
+        <span>
+          {t('volta esticada', 'lap unrolled')} ·{' '}
+          {(track.lapLength / 1000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km
+        </span>
+        <span>{t('Chegada', 'Finish')}</span>
       </div>
       <div className="ms-strip">
         {sectors.map((s, i) => (
@@ -391,7 +407,7 @@ function SectorStrip({ track, sectors, colors, active, onActive }: SectorViewPro
               background: s.winner ? colors[s.winner] : TIE_COLOR,
               opacity: active != null && active !== i ? 0.35 : 1,
             }}
-            aria-label={`Trecho ${i + 1}: ${s.winner ?? 'empate'}`}
+            aria-label={`${t('Trecho', 'Segment')} ${i + 1}: ${s.winner ?? t('empate', 'tie')}`}
             onMouseEnter={() => onActive(i)}
             onFocus={() => onActive(i)}
             onBlur={() => onActive(null)}

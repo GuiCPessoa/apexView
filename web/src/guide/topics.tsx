@@ -1,7 +1,9 @@
 // Conteúdo do Guia: cada tema tem um resumo, etapas ligadas à animação e um exemplo real do apexView.
 // As animações ficam em scenes.ts (mesmo id). Textos revisados para 2026; confira as regras novas antes de mudar.
 import type { ReactNode } from 'react'
+import { getLang } from '../lib/i18n'
 import type { Route } from '../lib/route'
+import { CATEGORY_EN, TOPICS_EN } from './topics.en'
 
 export type TopicCategory = 'Começando' | 'O carro' | 'A corrida' | 'Lendo o apexView'
 export const CATEGORIES: TopicCategory[] = ['Começando', 'O carro', 'A corrida', 'Lendo o apexView']
@@ -270,7 +272,32 @@ export const TOPICS: Topic[] = [
   },
 ]
 
-export const topicById = (id: string | null | undefined): Topic | undefined => TOPICS.find((t) => t.id === id)
+/** Nome da categoria no idioma do site (o valor guardado fica em português). */
+export const categoryLabel = (c: TopicCategory): string => (getLang() === 'en' ? (CATEGORY_EN[c] ?? c) : c)
+
+let english: Topic[] | null = null
+
+/** Temas no idioma do site: em inglês, os textos de topics.en.tsx sobre a mesma estrutura. */
+export function topics(): Topic[] {
+  if (getLang() !== 'en') return TOPICS
+  english ??= TOPICS.map((topic) => {
+    const en = TOPICS_EN[topic.id]
+    if (!en) return topic
+    return {
+      ...topic,
+      title: en.title,
+      teaser: en.teaser,
+      stat: en.stat,
+      summary: en.summary,
+      steps: topic.steps.map((s, i) => ({ ...s, ...(en.steps[i] ?? {}) })),
+      more: en.more,
+      practice: { ...topic.practice, ...en.practice },
+    }
+  })
+  return english
+}
+
+export const topicById = (id: string | null | undefined): Topic | undefined => topics().find((t) => t.id === id)
 
 /** Etapa em andamento no instante `t` da animação. */
 export function stepAt(topic: Topic, t: number): number {

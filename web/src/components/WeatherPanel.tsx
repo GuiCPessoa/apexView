@@ -4,6 +4,7 @@ import { chartTheme } from '../lib/chart'
 import { rainSpans, weatherAt, windDirection, windKmh } from '../lib/weather'
 import type { WeatherSample } from '../types/data'
 import UPlotChart from './UPlotChart'
+import { t } from '../lib/i18n'
 
 const AIR = '#60a5fa'
 const TRACK = '#fb923c'
@@ -22,18 +23,18 @@ interface Props {
  */
 export default memo(function WeatherPanel({ samples, now, formatX }: Props) {
   const current = weatherAt(samples, now)
-  if (!current) return <p className="muted">Sem dados de clima nesta sessão.</p>
+  if (!current) return <p className="muted">{t('Sem dados de clima nesta sessão.', 'No weather data for this session.')}</p>
 
   const items: [string, string][] = [
-    ['Ar', current.airTemp != null ? `${current.airTemp.toFixed(1)} °C` : '—'],
-    ['Pista', current.trackTemp != null ? `${current.trackTemp.toFixed(1)} °C` : '—'],
-    ['Umidade', current.humidity != null ? `${Math.round(current.humidity)}%` : '—'],
-    ['Pressão', current.pressure != null ? `${Math.round(current.pressure)} mbar` : '—'],
+    [t('Ar', 'Air'), current.airTemp != null ? `${current.airTemp.toFixed(1)} °C` : '—'],
+    [t('Pista', 'Track'), current.trackTemp != null ? `${current.trackTemp.toFixed(1)} °C` : '—'],
+    [t('Umidade', 'Humidity'), current.humidity != null ? `${Math.round(current.humidity)}%` : '—'],
+    [t('Pressão', 'Pressure'), current.pressure != null ? `${Math.round(current.pressure)} mbar` : '—'],
     [
-      'Vento',
+      t('Vento', 'Wind'),
       current.windSpeed != null ? `${windKmh(current.windSpeed)} km/h ${windDirection(current.windDirection)}`.trim() : '—',
     ],
-    ['Chuva', current.rainfall ? 'sim' : 'não'],
+    [t('Chuva', 'Rain'), current.rainfall ? t('sim', 'yes') : t('não', 'no')],
   ]
 
   return (
@@ -60,7 +61,7 @@ function TempChart({ samples, now, formatX }: { samples: WeatherSample[]; now: n
   const rain = useMemo(() => rainSpans(samples), [samples])
 
   const options = useCallback((): Omit<uPlot.Options, 'width' | 'height'> => {
-    const t = chartTheme()
+    const theme = chartTheme()
     return {
       legend: { show: false },
       padding: [8, 8, 0, 0],
@@ -68,18 +69,18 @@ function TempChart({ samples, now, formatX }: { samples: WeatherSample[]; now: n
       scales: { x: { time: false } },
       axes: [
         {
-          stroke: t.axis,
-          grid: { stroke: t.grid, width: 1 },
-          ticks: { stroke: t.grid },
+          stroke: theme.axis,
+          grid: { stroke: theme.grid, width: 1 },
+          ticks: { stroke: theme.grid },
           values: (_u, vals) => vals.map(formatX),
           space: 70,
         },
-        { stroke: t.axis, grid: { stroke: t.grid, width: 1 }, ticks: { stroke: t.grid }, size: 40, values: (_u, vals) => vals.map((v) => `${v}°`) },
+        { stroke: theme.axis, grid: { stroke: theme.grid, width: 1 }, ticks: { stroke: theme.grid }, size: 40, values: (_u, vals) => vals.map((v) => `${v}°`) },
       ],
       series: [
-        { label: 'Tempo' },
-        { label: 'Ar', stroke: AIR, width: 2, spanGaps: true },
-        { label: 'Pista', stroke: TRACK, width: 2, spanGaps: true },
+        { label: t('Tempo', 'Time') },
+        { label: t('Ar', 'Air'), stroke: AIR, width: 2, spanGaps: true },
+        { label: t('Pista', 'Track'), stroke: TRACK, width: 2, spanGaps: true },
       ],
       plugins: [
         {
@@ -106,14 +107,14 @@ function TempChart({ samples, now, formatX }: { samples: WeatherSample[]; now: n
       <UPlotChart options={options} data={data} height={150} cursorLap={now} />
       <p className="traces-legend weather-legend">
         <span>
-          <i style={{ background: AIR }} /> Ar
+          <i style={{ background: AIR }} /> {t('Ar', 'Air')}
         </span>
         <span>
-          <i style={{ background: TRACK }} /> Pista
+          <i style={{ background: TRACK }} /> {t('Pista', 'Track')}
         </span>
         {rain.length > 0 && (
           <span>
-            <i className="rain-swatch" /> Chuva
+            <i className="rain-swatch" /> {t('Chuva', 'Rain')}
           </span>
         )}
       </p>

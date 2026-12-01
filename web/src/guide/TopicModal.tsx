@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { routeHref } from '../lib/route'
 import { SCENES } from './scenes'
-import { TOPICS, stepAt, type Topic } from './topics'
+import { categoryLabel, stepAt, topics, type Topic } from './topics'
+import { t } from '../lib/i18n'
 
 const LOOP_PAUSE_S = 1.2 // parada no fim antes de recomeçar
 
@@ -83,21 +84,22 @@ export default function TopicModal({ topic, onClose, onOpen }: Props) {
     clock.current = t
     setPlaying(true)
   }
-  const i = TOPICS.indexOf(topic)
-  const prev = TOPICS[(i - 1 + TOPICS.length) % TOPICS.length]
-  const next = TOPICS[(i + 1) % TOPICS.length]
+  const all = topics()
+  const i = all.findIndex((x) => x.id === topic.id)
+  const prev = all[(i - 1 + all.length) % all.length]
+  const next = all[(i + 1) % all.length]
 
   return (
     <>
       <div className="tm-back" onClick={onClose} />
       <div className="tm" role="dialog" aria-modal="true" aria-labelledby="tm-title">
-        <button type="button" className="tm-x" onClick={onClose} aria-label="Fechar">
+        <button type="button" className="tm-x" onClick={onClose} aria-label={t('Fechar', 'Close')}>
           ×
         </button>
         <div className="tm-anim">
-          <svg ref={svgRef} viewBox="0 0 480 300" role="img" aria-label={`Animação: ${topic.title}`} />
+          <svg ref={svgRef} viewBox="0 0 480 300" role="img" aria-label={`${t('Animação', 'Animation')}: ${topic.title}`} />
           <div className="tm-ctrl">
-            <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pausar' : 'Reproduzir'}>
+            <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? t('Pausar', 'Pause') : t('Reproduzir', 'Play')}>
               {playing ? '❚❚' : '▶'}
             </button>
             <div
@@ -112,19 +114,19 @@ export default function TopicModal({ topic, onClose, onOpen }: Props) {
                 <b key={s.t} style={{ left: `${(s.t / topic.duration) * 100}%` }} />
               ))}
             </div>
-            <button type="button" onClick={() => goTo(0)} aria-label="Recomeçar">
+            <button type="button" onClick={() => goTo(0)} aria-label={t('Recomeçar', 'Restart')}>
               ↺
             </button>
-            <span className="tm-tag">{topic.simulation ? 'simulação' : 'ilustração'}</span>
+            <span className="tm-tag">{topic.simulation ? t('simulação', 'simulation') : t('ilustração', 'illustration')}</span>
           </div>
         </div>
         <div className="tm-body" ref={bodyRef}>
           <div className="kicker">
-            {topic.n} · {topic.category}
+            {topic.n} · {categoryLabel(topic.category)}
           </div>
           <h2 id="tm-title">{topic.title}</h2>
           <p className="tm-one">{topic.summary}</p>
-          <h4>Passo a passo</h4>
+          <h4>{t('Passo a passo', 'Step by step')}</h4>
           <ol className="tm-steps">
             {topic.steps.map((s, k) => (
               <li key={s.t} className={k === step ? 'on' : k < step ? 'done' : undefined} onClick={() => goTo(s.t + 0.01)}>
@@ -136,16 +138,16 @@ export default function TopicModal({ topic, onClose, onOpen }: Props) {
               </li>
             ))}
           </ol>
-          <h4>Para entender melhor</h4>
+          <h4>{t('Para entender melhor', 'To understand it better')}</h4>
           <div className="tm-more">{topic.more}</div>
           <div className="tm-prac">
-            <h4>Na prática</h4>
+            <h4>{t('Na prática', 'In practice')}</h4>
             <p>{topic.practice.text}</p>
             <a className="tm-go" href={routeHref(topic.practice.route)}>
               {topic.practice.label} →
             </a>
             <div className="tm-dest">
-              Leva para: <span>{topic.practice.destination}</span>
+              {t('Leva para:', 'Takes you to:')} <span>{topic.practice.destination}</span>
             </div>
           </div>
         </div>

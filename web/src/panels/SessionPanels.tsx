@@ -23,6 +23,7 @@ import { fastestLap } from '../lib/telemetry'
 import type { DataIndex, DriverResult, Lap, SessionIndexEntry, SessionMeta } from '../types/data'
 import { Box, DuelSpark } from './LivePanels'
 import { TyreBadge } from './ResultsPanels'
+import { locale, t } from '../lib/i18n'
 
 export type SessionKind = 'race' | 'quali' | 'practice'
 
@@ -67,13 +68,13 @@ export function SessionBox({ meta, index, entry, laps }: { meta: SessionMeta; in
     <section className="lv-box ss-ses">
       <SessionPicker index={index} current={entry} />
       <span className="kicker">
-        Rodada {meta.round} · {SESSION_LABEL[meta.session] ?? meta.sessionName}
+        {t('Rodada', 'Round')} {meta.round} · {SESSION_LABEL[meta.session] ?? meta.sessionName}
       </span>
       <h1>{meta.eventName}</h1>
       <p className="muted">
         {meta.location}, {meta.country}
-        {meta.sessionDate && ` · ${new Date(meta.sessionDate).toLocaleDateString('pt-BR')}`}
-        {n > 0 && ` · ${n} voltas`}
+        {meta.sessionDate && ` · ${new Date(meta.sessionDate).toLocaleDateString(locale())}`}
+        {n > 0 && ` · ${t(`${n} voltas`, `${n} laps`)}`}
       </p>
     </section>
   )
@@ -115,8 +116,8 @@ export function SessionDriverCard({
   const area = slot === 'A' ? 'ss-drv-a' : 'ss-drv-b'
   if (!driver) {
     return (
-      <Box title={`Piloto ${slot}`} className={`lv-drv ${area}`}>
-        <p className="muted">Clique num piloto no resultado, no mapa ou nos gráficos.</p>
+      <Box title={`${t('Piloto', 'Driver')} ${slot}`} className={`lv-drv ${area}`}>
+        <p className="muted">{t('Clique num piloto no resultado, no mapa ou nos gráficos.', 'Click a driver in the results, on the map or in the charts.')}</p>
       </Box>
     )
   }
@@ -131,15 +132,15 @@ export function SessionDriverCard({
   let kv: ReactNode
   if (kind === 'race') {
     const classified = r != null && isClassified(r)
-    pos = classified ? `P${r!.position}` : <span className="drv-out">Abandono</span>
+    pos = classified ? `P${r!.position}` : <span className="drv-out">{t('Abandono', 'Retired')}</span>
     const grid = r?.gridPosition
     const gained = classified && grid ? grid - r!.position! : null
     sub =
       grid === 0 ? (
-        'largou do pit'
+        t('largou do pit', 'started from the pit lane')
       ) : grid ? (
         <>
-          largou P{grid}{' '}
+          {t('largou', 'started')} P{grid}{' '}
           {gained != null && (
             <span className={gained > 0 ? 'up' : gained < 0 ? 'down' : ''}>
               {gained > 0 ? `▲${gained}` : gained < 0 ? `▼${-gained}` : '='}
@@ -149,20 +150,22 @@ export function SessionDriverCard({
       ) : null
     kv = (
       <>
-        <Kv k="Chegada">
+        <Kv k={t('Chegada', 'Finish')}>
           <span className="mono">{finish.get(driver)?.label ?? '—'}</span>
         </Kv>
-        <Kv k="Melhor">
+        <Kv k={t('Melhor', 'Best')}>
           <span className="mono">{formatLapTime(best?.lapTime ?? null)}</span>
         </Kv>
-        <Kv k="Liderou">{lapsLed(laps, driver)} v</Kv>
-        <Kv k="Pneus">
+        <Kv k={t('Liderou', 'Led')}>
+          {lapsLed(laps, driver)} {t('v', 'laps')}
+        </Kv>
+        <Kv k={t('Pneus', 'Tyres')}>
           <Tyres list={compoundsUsed(laps, driver)} />
         </Kv>
-        <Kv k="Ritmo">
+        <Kv k={t('Ritmo', 'Pace')}>
           <span className="mono">{formatLapTime(cleanPace(laps, driver))}</span>
         </Kv>
-        <Kv k="Pontos">{r?.points ? `+${formatPoints(r.points)}` : '0'}</Kv>
+        <Kv k={t('Pontos', 'Points')}>{r?.points ? `+${formatPoints(r.points)}` : '0'}</Kv>
       </>
     )
   } else if (kind === 'quali') {
@@ -170,7 +173,7 @@ export function SessionDriverCard({
     const time = (x: DriverResult | undefined) => (x ? (x.q3 ?? x.q2 ?? x.q1 ?? null) : null)
     const pole = facts.results.find((x) => x.position === 1)
     const gap = r && pole && r !== pole && time(r) != null && time(pole) != null ? time(r)! - time(pole)! : null
-    sub = r?.position === 1 ? 'pole position' : gap != null ? `${formatGap(gap)} da pole` : null
+    sub = r?.position === 1 ? 'pole position' : gap != null ? `${formatGap(gap)} ${t('da pole', 'to pole')}` : null
     kv = (
       <>
         <Kv k="Q1">
@@ -185,29 +188,29 @@ export function SessionDriverCard({
         <Kv k="Ideal">
           <span className="mono">{formatLapTime(row?.ideal ?? null)}</span>
         </Kv>
-        <Kv k="Reta">{topSpeed(laps, driver) ?? '—'}</Kv>
-        <Kv k="Voltas">{row?.laps ?? 0}</Kv>
+        <Kv k={t('Reta', 'Speed trap')}>{topSpeed(laps, driver) ?? '—'}</Kv>
+        <Kv k={t('Voltas', 'Laps')}>{row?.laps ?? 0}</Kv>
       </>
     )
   } else {
     pos = rank >= 0 && row?.best ? `P${rank + 1}` : '—'
-    sub = rank === 0 ? 'mais rápido' : row?.gap != null ? `${formatGap(row.gap)} do 1º` : null
+    sub = rank === 0 ? t('mais rápido', 'fastest') : row?.gap != null ? `${formatGap(row.gap)} ${t('do 1º', 'to P1')}` : null
     kv = (
       <>
-        <Kv k="Melhor">
+        <Kv k={t('Melhor', 'Best')}>
           <span className="mono">{formatLapTime(best?.lapTime ?? null)}</span>
         </Kv>
         <Kv k="Ideal">
           <span className="mono">{formatLapTime(row?.ideal ?? null)}</span>
         </Kv>
-        <Kv k="Voltas">{row?.laps ?? 0}</Kv>
-        <Kv k="Pneus">
+        <Kv k={t('Voltas', 'Laps')}>{row?.laps ?? 0}</Kv>
+        <Kv k={t('Pneus', 'Tyres')}>
           <Tyres list={compoundsUsed(laps, driver)} />
         </Kv>
-        <Kv k="Ritmo">
+        <Kv k={t('Ritmo', 'Pace')}>
           <span className="mono">{formatLapTime(cleanPace(laps, driver))}</span>
         </Kv>
-        <Kv k="Reta">{topSpeed(laps, driver) ?? '—'}</Kv>
+        <Kv k={t('Reta', 'Speed trap')}>{topSpeed(laps, driver) ?? '—'}</Kv>
       </>
     )
   }
@@ -255,11 +258,11 @@ export function SessionDuel({
   const { kind, laps, by } = facts
   const isRace = kind === 'race'
   const series = useMemo(() => (isRace && a && b ? duelSeries(laps, a, b) : []), [isRace, laps, a, b])
-  const title = isRace ? 'Duelo na corrida' : 'Duelo na melhor volta'
+  const title = isRace ? t('Duelo na corrida', 'Race duel') : t('Duelo na melhor volta', 'Best lap duel')
   if (!a || !b) {
     return (
       <Box title={title} className="ss-duel" id="duel" help="ultrapassagem">
-        <p className="muted">Escolha dois pilotos para comparar.</p>
+        <p className="muted">{t('Escolha dois pilotos para comparar.', 'Pick two drivers to compare.')}</p>
       </Box>
     )
   }
@@ -288,7 +291,7 @@ export function SessionDuel({
   }
   const label = (d: string) => {
     const r = by.get(d)
-    if (isRace) return r && isClassified(r) ? `P${r.position}` : 'AB'
+    if (isRace) return r && isClassified(r) ? `P${r.position}` : t('AB', 'DNF')
     const rank = facts.ranking.findIndex((x) => x.driver === d)
     return kind === 'quali' ? (r?.position ? `P${r.position}` : '—') : rank >= 0 ? `P${rank + 1}` : '—'
   }
@@ -297,16 +300,16 @@ export function SessionDuel({
   if (isRace) {
     const pa = pitSummary(laps, a)
     const pb = pitSummary(laps, b)
-    const stops = (p: { laps: number[] }) => (p.laps.length ? p.laps.map((l) => `V${l}`).join(' ') : '—')
+    const stops = (p: { laps: number[] }) => (p.laps.length ? p.laps.map((l) => `${t('V', 'L')}${l}`).join(' ') : '—')
     table = (
       <>
-        {row('Ritmo', cleanPace(laps, a), cleanPace(laps, b), formatLapTime)}
-        {row('Melhor', bestA?.lapTime, bestB?.lapTime, formatLapTime)}
-        {row('Parada', pa.total, pb.total, (v) => `${v.toFixed(1)} s`)}
-        {row('Reta', topSpeed(laps, a), topSpeed(laps, b), String, true)}
+        {row(t('Ritmo', 'Pace'), cleanPace(laps, a), cleanPace(laps, b), formatLapTime)}
+        {row(t('Melhor', 'Best'), bestA?.lapTime, bestB?.lapTime, formatLapTime)}
+        {row(t('Parada', 'Pit time'), pa.total, pb.total, (v) => `${v.toFixed(1)} s`)}
+        {row(t('Reta', 'Speed trap'), topSpeed(laps, a), topSpeed(laps, b), String, true)}
         <tr>
           <td className="muted">{stops(pa)}</td>
-          <td className="k">Parou na</td>
+          <td className="k">{t('Parou na', 'Pitted on')}</td>
           <td className="muted">{stops(pb)}</td>
         </tr>
       </>
@@ -317,12 +320,12 @@ export function SessionDuel({
     const count = (d: string) => facts.ranking.find((x) => x.driver === d)?.laps ?? null
     table = (
       <>
-        {row('Melhor', bestA?.lapTime, bestB?.lapTime, formatLapTime)}
+        {row(t('Melhor', 'Best'), bestA?.lapTime, bestB?.lapTime, formatLapTime)}
         {row('S1', a1, b1, s3)}
         {row('S2', a2, b2, s3)}
         {row('S3', a3, b3, s3)}
-        {row('Reta', topSpeed(laps, a), topSpeed(laps, b), String, true)}
-        {row('Voltas', count(a), count(b), String, true)}
+        {row(t('Reta', 'Speed trap'), topSpeed(laps, a), topSpeed(laps, b), String, true)}
+        {row(t('Voltas', 'Laps'), count(a), count(b), String, true)}
       </>
     )
   }
@@ -344,13 +347,17 @@ export function SessionDuel({
       </div>
       <div className="duel-sub">
         {gap == null ? (
-          isRace ? 'sem volta completada pelos dois' : 'sem volta válida dos dois'
+          isRace ? t('sem volta completada pelos dois', 'no lap completed by both') : t('sem volta válida dos dois', 'no valid lap from both')
         ) : (
           <>
-            {isRace ? (last[0] < total ? `diferença na volta ${last[0]}` : 'diferença na bandeirada') : 'diferença na melhor volta'}
+            {isRace
+              ? last[0] < total
+                ? t(`diferença na volta ${last[0]}`, `gap on lap ${last[0]}`)
+                : t('diferença na bandeirada', 'gap at the flag')
+              : t('diferença na melhor volta', 'best lap gap')}
             {' · '}
-            <b style={{ color: ahead === a ? ca : cb }}>{ahead}</b> na frente
-            {isRace && ` em ${aheadLaps} de ${series.length} voltas`}
+            <b style={{ color: ahead === a ? ca : cb }}>{ahead}</b> {t('na frente', 'ahead')}
+            {isRace && t(` em ${aheadLaps} de ${series.length} voltas`, ` on ${aheadLaps} of ${series.length} laps`)}
           </>
         )}
       </div>
@@ -385,23 +392,25 @@ function raceStats(results: DriverResult[], laps: Lap[]): Stat[] {
   const by = new Map(results.map((r) => [r.driver, r]))
 
   const out: Stat[] = []
-  if (winnerRow) out.push({ label: 'Vencedor', value: <>{bar(winnerRow)}{winnerRow.driver}</>, sub: winnerRow.team })
+  if (winnerRow) out.push({ label: t('Vencedor', 'Winner'), value: <>{bar(winnerRow)}{winnerRow.driver}</>, sub: winnerRow.team })
   if (fl)
     out.push({
-      label: 'Volta mais rápida',
+      label: t('Volta mais rápida', 'Fastest lap'),
       value: <span className="fastest mono">{formatLapTime(fl.lapTime)}</span>,
-      sub: `${fl.driver} · volta ${fl.lap}`,
+      sub: `${fl.driver} · ${t('volta', 'lap')} ${fl.lap}`,
     })
   if (gained && gained.delta > 0)
     out.push({
-      label: 'Maior recuperação',
+      label: t('Maior recuperação', 'Biggest climber'),
       value: <>{bar(gained.r)}{gained.r.driver} <span className="up">+{gained.delta}</span></>,
       sub: `P${gained.r.gridPosition} → P${gained.r.position}`,
     })
   out.push({
-    label: 'Pit mais rápido',
+    label: t('Pit mais rápido', 'Fastest pit stop'),
     value: quickest ? <>{bar(by.get(quickest.driver))}<span className="mono">{quickest.pitLaneTime!.toFixed(1)} s</span></> : '—',
-    sub: quickest ? `${quickest.driver} · volta ${quickest.lap} · ${stops.length} paradas` : `${stops.length} paradas`,
+    sub: quickest
+      ? `${quickest.driver} · ${t('volta', 'lap')} ${quickest.lap} · ${t(`${stops.length} paradas`, `${stops.length} stops`)}`
+      : t(`${stops.length} paradas`, `${stops.length} stops`),
   })
   return out
 }
@@ -416,9 +425,9 @@ function qualiStats(results: DriverResult[], laps: Lap[]): Stat[] {
   const out: Stat[] = []
   if (pole) out.push({ label: 'Pole position', value: <>{bar(pole)}{pole.driver}</>, sub: formatLapTime(time(pole)) })
   if (second && time(second) != null && time(pole) != null)
-    out.push({ label: '2º no grid', value: <>{bar(second)}{second.driver}</>, sub: formatGap(time(second)! - time(pole)!) })
-  if (top) out.push({ label: 'Velocidade máxima', value: <>{bar(by.get(top.driver))}{top.topSpeed} km/h</>, sub: top.driver })
-  out.push({ label: 'Voltas anuladas', value: laps.filter((l) => l.deleted).length, sub: 'limites de pista e outras' })
+    out.push({ label: t('2º no grid', 'P2 on the grid'), value: <>{bar(second)}{second.driver}</>, sub: formatGap(time(second)! - time(pole)!) })
+  if (top) out.push({ label: t('Velocidade máxima', 'Top speed'), value: <>{bar(by.get(top.driver))}{top.topSpeed} km/h</>, sub: top.driver })
+  out.push({ label: t('Voltas anuladas', 'Deleted laps'), value: laps.filter((l) => l.deleted).length, sub: t('limites de pista e outras', 'track limits and other reasons') })
   return out
 }
 
@@ -430,10 +439,10 @@ function practiceStats(results: DriverResult[], laps: Lap[]): Stat[] {
   const top = ranking.filter((r) => r.topSpeed != null).sort((a, b) => b.topSpeed! - a.topSpeed!)[0]
   const out: Stat[] = []
   if (first?.best)
-    out.push({ label: 'Mais rápido', value: <>{bar(by.get(first.driver))}{first.driver}</>, sub: formatLapTime(first.best.lapTime) })
-  if (most) out.push({ label: 'Mais voltas', value: <>{bar(by.get(most.driver))}{most.driver}</>, sub: `${most.laps} voltas` })
-  if (top) out.push({ label: 'Velocidade máxima', value: <>{bar(by.get(top.driver))}{top.topSpeed} km/h</>, sub: top.driver })
-  out.push({ label: 'Voltas cronometradas', value: laps.filter((l) => l.lapTime != null).length, sub: 'todos os pilotos' })
+    out.push({ label: t('Mais rápido', 'Fastest'), value: <>{bar(by.get(first.driver))}{first.driver}</>, sub: formatLapTime(first.best.lapTime) })
+  if (most) out.push({ label: t('Mais voltas', 'Most laps'), value: <>{bar(by.get(most.driver))}{most.driver}</>, sub: t(`${most.laps} voltas`, `${most.laps} laps`) })
+  if (top) out.push({ label: t('Velocidade máxima', 'Top speed'), value: <>{bar(by.get(top.driver))}{top.topSpeed} km/h</>, sub: top.driver })
+  out.push({ label: t('Voltas cronometradas', 'Timed laps'), value: laps.filter((l) => l.lapTime != null).length, sub: t('todos os pilotos', 'all drivers') })
   return out
 }
 
@@ -443,7 +452,7 @@ export function Highlights({ kind, results, laps }: { kind: SessionKind; results
     [kind, results, laps],
   )
   return (
-    <Box title="Destaques" className="ss-hl" id="highlights" help="numeros">
+    <Box title={t('Destaques', 'Highlights')} className="ss-hl" id="highlights" help="numeros">
       <div className="ss-hl-grid">
         {stats.map((s) => (
           <div key={s.label}>

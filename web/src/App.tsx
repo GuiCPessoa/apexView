@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import logoIcon from './assets/logo-icon.png'
 import GuideHost from './guide/GuideHost'
 import { loadIndex } from './lib/data'
+import { LANGS, setLang, t, useLang } from './lib/i18n'
 import { useOnlineCount } from './lib/presence'
 import { lastSessionPath, routeHref, useAsync, useRoute, type Route } from './lib/route'
 
@@ -36,15 +37,36 @@ function usePreloadViews() {
   }, [])
 }
 
-const TABS: { view: Route['view']; label: string }[] = [
-  { view: 'standings', label: 'Classificação' },
-  { view: 'calendar', label: 'Calendário' },
-  { view: 'session', label: 'Sessões' },
-  { view: 'drivers', label: 'Pilotos' },
-  { view: 'h2h', label: 'H2H' },
-  { view: 'live', label: 'Ao vivo' },
-  { view: 'guide', label: 'Guia' },
+const TABS: { view: Route['view']; label: () => string }[] = [
+  { view: 'standings', label: () => t('Classificação', 'Standings') },
+  { view: 'calendar', label: () => t('Calendário', 'Calendar') },
+  { view: 'session', label: () => t('Sessões', 'Sessions') },
+  { view: 'drivers', label: () => t('Pilotos', 'Drivers') },
+  { view: 'h2h', label: () => 'H2H' },
+  { view: 'live', label: () => t('Ao vivo', 'Live') },
+  { view: 'guide', label: () => t('Guia', 'Guide') },
 ]
+
+/** PT | EN no topo: troca o idioma do site inteiro (a escolha fica salva no navegador). */
+function LangSwitch() {
+  const lang = useLang()
+  return (
+    <div className="lang-switch" role="group" aria-label={t('Idioma', 'Language')}>
+      {LANGS.map((l) => (
+        <button
+          key={l.lang}
+          type="button"
+          lang={l.lang === 'en' ? 'en' : 'pt-BR'}
+          title={l.name}
+          aria-pressed={lang === l.lang}
+          onClick={() => setLang(l.lang)}
+        >
+          {l.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 /**
  * Destino de cada aba do topo: classificação e calendário mantêm o ano escolhido,
@@ -63,7 +85,10 @@ function tabRoute(view: Route['view'], route: Route, year: number | null, sessio
 function OnlineBadge() {
   const count = useOnlineCount()
   if (count == null || count < 1) return null
-  const label = count === 1 ? '1 pessoa com o apexView aberto agora' : `${count} pessoas com o apexView aberto agora`
+  const label =
+    count === 1
+      ? t('1 pessoa com o apexView aberto agora', '1 person has apexView open right now')
+      : t(`${count} pessoas com o apexView aberto agora`, `${count} people have apexView open right now`)
   return (
     <span className="online" title={label} aria-label={label} role="status">
       <i aria-hidden="true" />
@@ -73,7 +98,13 @@ function OnlineBadge() {
   )
 }
 
+/** Trocar o idioma remonta o app: todo texto, data e número é refeito no novo idioma. */
 export default function App() {
+  const lang = useLang()
+  return <AppBody key={lang} />
+}
+
+function AppBody() {
   const route = useRoute()
   const { data: index, error } = useAsync(loadIndex, [])
   usePreloadViews()
@@ -94,22 +125,22 @@ export default function App() {
               apex<span>View</span>
             </em>
           </a>
-          <nav className="tabs" aria-label="Seções">
-            {TABS.map((t) => (
+          <nav className="tabs" aria-label={t('Seções', 'Sections')}>
+            {TABS.map((tab) => (
               <a
-                key={t.view}
-                href={routeHref(tabRoute(t.view, route, year, lastSession))}
-                className={route.view === t.view ? 'active' : undefined}
-                aria-current={route.view === t.view ? 'page' : undefined}
+                key={tab.view}
+                href={routeHref(tabRoute(tab.view, route, year, lastSession))}
+                className={route.view === tab.view ? 'active' : undefined}
+                aria-current={route.view === tab.view ? 'page' : undefined}
               >
-                {t.label}
+                {tab.label()}
               </a>
             ))}
           </nav>
           {(route.view === 'standings' || route.view === 'calendar') && seasons.length > 1 && (
             <select
               value={year ?? ''}
-              aria-label="Temporada"
+              aria-label={t('Temporada', 'Season')}
               onChange={(e) => (window.location.hash = routeHref({ view: route.view, year: Number(e.target.value) }))}
             >
               {[...seasons].reverse().map((s) => (
@@ -120,11 +151,12 @@ export default function App() {
             </select>
           )}
           <OnlineBadge />
+          <LangSwitch />
         </div>
       </header>
       <main>
         {error && <p className="notice error">{error}</p>}
-        <Suspense fallback={<p className="notice">Carregando…</p>}>
+        <Suspense fallback={<p className="notice">{t('Carregando…', 'Loading…')}</p>}>
           {index && route.view === 'standings' && year && <StandingsView year={year} index={index} />}
           {index && route.view === 'calendar' && year && <CalendarView year={year} index={index} />}
           {route.view === 'live' && <LiveView index={index} />}
@@ -137,7 +169,8 @@ export default function App() {
         </Suspense>
         {index && (route.view === 'standings' || route.view === 'calendar') && !year && (
           <p className="notice">
-            Nenhuma temporada exportada. Rode <code>python export_standings.py 2026</code> em <code>pipeline/</code>.
+            {t('Nenhuma temporada exportada. Rode', 'No season exported. Run')} <code>python export_standings.py 2026</code>{' '}
+            {t('em', 'in')} <code>pipeline/</code>.
           </p>
         )}
       </main>

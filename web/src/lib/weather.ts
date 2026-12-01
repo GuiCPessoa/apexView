@@ -1,4 +1,5 @@
 import type { WeatherSample } from '../types/data'
+import { getLang } from './i18n'
 
 /** Última amostra até `t` (a primeira, se `t` vier antes dela). `t` null = a mais recente. */
 export function weatherAt(samples: WeatherSample[], t: number | null): WeatherSample | null {
@@ -39,11 +40,12 @@ export function change(samples: WeatherSample[], key: 'airTemp' | 'trackTemp'): 
 }
 
 const DIRECTIONS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO']
+const DIRECTIONS_EN = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
 /** 225 -> "SO" (de onde o vento vem, rosa dos ventos em português). */
 export function windDirection(degrees: number | null): string {
   if (degrees == null) return ''
-  return DIRECTIONS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
+  return (getLang() === 'en' ? DIRECTIONS_EN : DIRECTIONS)[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
 }
 
 /** m/s -> km/h, arredondado. */

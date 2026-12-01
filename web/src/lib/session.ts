@@ -1,4 +1,5 @@
 import type { DriverResult, Lap, SessionIndexEntry } from '../types/data'
+import { t } from './i18n'
 
 /** Volta válida para ranking: tem tempo e não foi anulada. */
 export function isValidLap(l: Lap): boolean {
@@ -122,13 +123,13 @@ export function evolutionPoints(laps: Lap[], cutoff = 1.07): EvolutionPoint[] {
 
 /** Nome da sessão em português, pelo código do FastF1. */
 export const SESSION_LABEL: Record<string, string> = {
-  FP1: 'Treino 1',
-  FP2: 'Treino 2',
-  FP3: 'Treino 3',
-  SQ: 'Quali sprint',
+  get FP1() { return t('Treino 1', 'Practice 1') },
+  get FP2() { return t('Treino 2', 'Practice 2') },
+  get FP3() { return t('Treino 3', 'Practice 3') },
+  get SQ() { return t('Quali sprint', 'Sprint qualifying') },
   S: 'Sprint',
-  Q: 'Classificação',
-  R: 'Corrida',
+  get Q() { return t('Classificação', 'Qualifying') },
+  get R() { return t('Corrida', 'Race') },
 }
 
 /** Ordem das sessões dentro de um fim de semana (normal e sprint). */

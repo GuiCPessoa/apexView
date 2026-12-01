@@ -25,6 +25,7 @@ import {
   type TrackShape,
 } from '../lib/seasonMap'
 import type { Circuits } from '../types/data'
+import { getLang, t } from '../lib/i18n'
 
 setWorkerUrl(workerUrl)
 
@@ -67,10 +68,13 @@ function loadStyle(): Promise<StyleSpecification> {
   return styleRequest
 }
 
-/** Tema Dark do OpenFreeMap com projeção de globo, atmosfera e nomes em português. */
+/** Tema Dark do OpenFreeMap com projeção de globo, atmosfera e nomes no idioma do site. */
 function seasonStyle(base: StyleSpecification): StyleSpecification {
   const style = structuredClone(base)
-  const name: ExpressionSpecification = ['coalesce', ['get', 'name:pt'], ['get', 'name:latin'], ['get', 'name_en'], ['get', 'name']]
+  const name: ExpressionSpecification =
+    getLang() === 'en'
+      ? ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name:latin'], ['get', 'name']]
+      : ['coalesce', ['get', 'name:pt'], ['get', 'name:latin'], ['get', 'name_en'], ['get', 'name']]
   style.projection = { type: 'globe' }
   style.sky = { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 8, 0] }
   // pistas de pouso pretas cobriam o traçado (Silverstone foi um aeródromo)
@@ -280,7 +284,7 @@ export default function SeasonMap({ rounds, circuits, selected, onSelect, overla
       const button = document.createElement('button')
       button.type = 'button'
       button.className = `gm ${r.state}`
-      button.setAttribute('aria-label', `R${r.round} ${r.name}: ver no mapa`)
+      button.setAttribute('aria-label', t(`R${r.round} ${r.name}: ver no mapa`, `R${r.round} ${r.name}: show on the map`))
       if (r.state === 'done' && r.color) button.style.background = r.color
       button.textContent = String(r.round)
       const label = document.createElement('span')
@@ -327,8 +331,15 @@ export default function SeasonMap({ rounds, circuits, selected, onSelect, overla
   }, [selected, ready])
 
   return (
-    <div ref={containerRef} className="season-map" aria-label="Globo com os circuitos da temporada">
-      {failed && <p className="season-map-error">Não foi possível carregar o mapa agora. Os cartões abaixo continuam funcionando.</p>}
+    <div ref={containerRef} className="season-map" aria-label={t('Globo com os circuitos da temporada', 'Globe with the season’s circuits')}>
+      {failed && (
+        <p className="season-map-error">
+          {t(
+            'Não foi possível carregar o mapa agora. Os cartões abaixo continuam funcionando.',
+            'The map couldn’t load right now. The cards below still work.',
+          )}
+        </p>
+      )}
     </div>
   )
 }

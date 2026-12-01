@@ -4,6 +4,7 @@ import { dimmed } from '../lib/focus'
 import { rankingByBestLap, reachedSegment } from '../lib/session'
 import type { DriverResult, Lap, SessionMeta } from '../types/data'
 import type { FocusProps } from './RacePanels'
+import { t } from '../lib/i18n'
 
 const COMPOUND_LETTER: Record<string, string> = { SOFT: 'S', MEDIUM: 'M', HARD: 'H', INTERMEDIATE: 'I', WET: 'W' }
 const COMPOUND_CLASS: Record<string, string> = { SOFT: 'soft', MEDIUM: 'medium', HARD: 'hard', INTERMEDIATE: 'inter', WET: 'wet' }
@@ -50,11 +51,11 @@ export function QualifyingResults({
         <thead>
           <tr>
             <th className="num">Pos</th>
-            <th>Piloto</th>
+            <th>{t('Piloto', 'Driver')}</th>
             <th className="num">{prefix}1</th>
             <th className="num">{prefix}2</th>
             <th className="num">{prefix}3</th>
-            <th className="num hide-sm">Dif.</th>
+            <th className="num hide-sm">{t('Dif.', 'Gap')}</th>
           </tr>
         </thead>
         <tbody>
@@ -105,11 +106,11 @@ export function PracticeResults({
         <thead>
           <tr>
             <th className="num">Pos</th>
-            <th>Piloto</th>
-            <th className="num">Melhor volta</th>
-            <th className="num">Dif.</th>
-            <th className="num">Voltas</th>
-            <th className="hide-sm">Pneu</th>
+            <th>{t('Piloto', 'Driver')}</th>
+            <th className="num">{t('Melhor volta', 'Best lap')}</th>
+            <th className="num">{t('Dif.', 'Gap')}</th>
+            <th className="num">{t('Voltas', 'Laps')}</th>
+            <th className="hide-sm">{t('Pneu', 'Tyre')}</th>
           </tr>
         </thead>
         <tbody>

@@ -4,6 +4,7 @@ import 'uplot/dist/uPlot.min.css'
 import { cssVar } from '../lib/chart'
 import type { Channels, Comparison } from '../lib/telemetry'
 import type { Corner } from '../types/data'
+import { t } from '../lib/i18n'
 
 interface Props {
   comparison: Comparison
@@ -16,11 +17,11 @@ interface Props {
 }
 
 // gráficos da versão curta, na ordem, com a altura de cada um
-const COMPACT: [string, string, number][] = [
-  ['speed', 'Velocidade', 92],
+const compactCharts = (): [string, string, number][] => [
+  ['speed', t('Velocidade', 'Speed'), 92],
   ['delta', 'Δ B − A', 38],
-  ['throttle', 'Acelerador', 32],
-  ['brake', 'Freio', 16],
+  ['throttle', t('Acelerador', 'Throttle'), 32],
+  ['brake', t('Freio', 'Brake'), 16],
 ]
 
 interface ChartSpec {
@@ -46,7 +47,9 @@ function both(c: Comparison, pick: (x: Channels) => number[], scaleB = 1): numbe
 const CHARTS: ChartSpec[] = [
   {
     key: 'delta',
-    label: 'Diferença (s) · acima de 0 = B atrás',
+    get label() {
+      return t('Diferença (s) · acima de 0 = B atrás', 'Delta (s) · above 0 = B behind')
+    },
     height: 110,
     series: (c) => [c.delta ?? []],
     names: ['Δ'],
@@ -54,7 +57,9 @@ const CHARTS: ChartSpec[] = [
   },
   {
     key: 'speed',
-    label: 'Velocidade (km/h)',
+    get label() {
+      return t('Velocidade (km/h)', 'Speed (km/h)')
+    },
     height: 220,
     series: (c) => both(c, (x) => x.speed),
     names: ['A', 'B'],
@@ -62,7 +67,9 @@ const CHARTS: ChartSpec[] = [
   },
   {
     key: 'throttle',
-    label: 'Acelerador (%)',
+    get label() {
+      return t('Acelerador (%)', 'Throttle (%)')
+    },
     height: 100,
     series: (c) => both(c, (x) => x.throttle),
     names: ['A', 'B'],
@@ -70,7 +77,9 @@ const CHARTS: ChartSpec[] = [
   },
   {
     key: 'brake',
-    label: 'Freio',
+    get label() {
+      return t('Freio', 'Brake')
+    },
     height: 64,
     series: (c) => both(c, (x) => x.brake, 0.85),
     names: ['A', 'B'],
@@ -79,7 +88,9 @@ const CHARTS: ChartSpec[] = [
   },
   {
     key: 'gear',
-    label: 'Marcha',
+    get label() {
+      return t('Marcha', 'Gear')
+    },
     height: 100,
     series: (c) => both(c, (x) => x.gear),
     names: ['A', 'B'],
@@ -149,7 +160,7 @@ export default function TelemetryCharts({ comparison, colorA, colorB, corners, o
     // sem B não há diferença a mostrar
     const full = comparison.b ? CHARTS : CHARTS.filter((s) => !s.delta)
     const charts = compact
-      ? COMPACT.flatMap(([key, label, height]) => {
+      ? compactCharts().flatMap(([key, label, height]) => {
           const spec = full.find((s) => s.key === key)
           return spec ? [{ ...spec, label, height, showCorners: false }] : []
         })
@@ -201,7 +212,7 @@ export default function TelemetryCharts({ comparison, colorA, colorB, corners, o
           },
         ],
         series: [
-          { label: 'Distância' },
+          { label: t('Distância', 'Distance') },
           ...colors.map((stroke, i) => ({
             label: spec.names[i],
             stroke,

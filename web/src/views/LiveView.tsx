@@ -23,11 +23,12 @@ import { liveDriverColors } from '../lib/liveDisplay'
 import { Box, DominanceMap, DriverCard, DuelBox, LiveTower, WeatherBox } from '../panels/LivePanels'
 import type { DataIndex, RaceControlMessage, Track, WeatherSample } from '../types/data'
 import type { LiveAccount, LiveCatalog, LiveDriver, LiveScheduled, LiveSnapshot } from '../types/live'
+import { locale, t } from '../lib/i18n'
 
 
 // horários do feed (epoch UTC em s) na hora local
 const localTime = (epoch: number, seconds: boolean) =>
-  new Date(epoch * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })
+  new Date(epoch * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })
 const messageTime = (m: RaceControlMessage) => localTime(m.time, true)
 const SPEEDS = [1, 4, 16, 32]
 
@@ -51,14 +52,28 @@ function useNow(everyMs: number): number {
 const LOGIN_URL = loginUrl(LIVE_URL, typeof window !== 'undefined' ? window.location.origin : undefined)
 
 const SESSION_NAME: Record<string, string> = {
-  Race: 'Corrida',
-  Qualifying: 'Classificação',
+  get Race() {
+    return t('Corrida', 'Race')
+  },
+  get Qualifying() {
+    return t('Classificação', 'Qualifying')
+  },
   Sprint: 'Sprint',
-  'Sprint Qualifying': 'Quali sprint',
-  'Sprint Shootout': 'Quali sprint',
-  'Practice 1': 'Treino 1',
-  'Practice 2': 'Treino 2',
-  'Practice 3': 'Treino 3',
+  get 'Sprint Qualifying'() {
+    return t('Quali sprint', 'Sprint qualifying')
+  },
+  get 'Sprint Shootout'() {
+    return t('Quali sprint', 'Sprint shootout')
+  },
+  get 'Practice 1'() {
+    return t('Treino 1', 'Practice 1')
+  },
+  get 'Practice 2'() {
+    return t('Treino 2', 'Practice 2')
+  },
+  get 'Practice 3'() {
+    return t('Treino 3', 'Practice 3')
+  },
 }
 
 /** Modo ao vivo: dados do backend local (live/server.py), com atraso ajustável para casar com a TV. */
@@ -124,22 +139,22 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
   const sessionBox = (
     <section className={`lv-box lv-ses ${hasSession ? '' : 'lv-solo'}`}>
       <span className="lv-kicker">
-        {replay ? <span className="live-badge sim">Simulação</span> : <span className="live-badge">Ao vivo</span>}
+        {replay ? <span className="live-badge sim">{t('Simulação', 'Simulation')}</span> : <span className="live-badge">{t('Ao vivo', 'Live')}</span>}
         {hasSession ? (SESSION_NAME[s.session.name ?? ''] ?? s.session.name) : ''}
       </span>
-      <h1>{s.session.meeting ?? (idle ? 'Escolha uma sessão' : 'Sem sessão no momento')}</h1>
+      <h1>{s.session.meeting ?? (idle ? t('Escolha uma sessão', 'Pick a session') : t('Sem sessão no momento', 'No session right now'))}</h1>
       <p className="lv-sub">
         {hasSession
           ? [s.session.circuit, s.session.country, statusLabel(s.session.status)].filter(Boolean).join(' · ')
           : idle
-            ? 'Nenhuma gravação ainda. Escolha abaixo uma sessão do arquivo da F1 para simular.'
-            : 'O feed está conectado, mas nenhuma sessão está acontecendo agora.'}
+            ? t('Nenhuma gravação ainda. Escolha abaixo uma sessão do arquivo da F1 para simular.', 'No recordings yet. Pick a session from the F1 archive below to simulate.')
+            : t('O feed está conectado, mas nenhuma sessão está acontecendo agora.', 'The feed is connected, but no session is running right now.')}
       </p>
       {s.source.mode !== 'live' && s.source.nextLive && <NextLive next={s.source.nextLive} />}
       <div className="lv-ses-row">
         {isRace && s.lap.current != null ? (
           <div>
-            <span className="lbl">Volta</span>
+            <span className="lbl">{t('Volta', 'Lap')}</span>
             <div className="lv-lap">
               {s.lap.current}
               <small>/{s.lap.total ?? '—'}</small>
@@ -148,7 +163,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
         ) : (
           s.clock?.remaining != null && (
             <div>
-              <span className="lbl">{s.clock.running ? 'Tempo restante' : 'Relógio parado'}</span>
+              <span className="lbl">{s.clock.running ? t('Tempo restante', 'Time remaining') : t('Relógio parado', 'Clock stopped')}</span>
               <div className="lv-lap">{formatClock(s.clock.remaining)}</div>
             </div>
           )
@@ -156,11 +171,11 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
         <div className="lv-ses-meta">
           {s.trackStatus && <span className={`flag flag-${s.trackStatus}`}>{TRACK_STATUS_LABEL[s.trackStatus]}</span>}
           <label className="lv-delay">
-            Atraso
-            <select value={delay} onChange={(e) => setDelay(Number(e.target.value))} aria-label="Atraso para sincronizar com a TV">
+            {t('Atraso', 'Delay')}
+            <select value={delay} onChange={(e) => setDelay(Number(e.target.value))} aria-label={t('Atraso para sincronizar com a TV', 'Delay to sync with the TV')}>
               {DELAY_OPTIONS.map((d) => (
                 <option key={d} value={d}>
-                  {d === 0 ? 'nenhum' : `${d} s`}
+                  {d === 0 ? t('nenhum', 'none') : `${d} s`}
                 </option>
               ))}
             </select>
@@ -177,7 +192,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
         <p className="notice error">{s.source.error}</p>
       )}
       {s.source.loading && <DownloadNotice loading={s.source.loading} />}
-      {status !== 'open' && <p className="notice warn">Conexão com o backend perdida; reconectando…</p>}
+      {status !== 'open' && <p className="notice warn">{t('Conexão com o backend perdida; reconectando…', 'Lost the connection to the backend; reconnecting…')}</p>}
 
 {!hasSession && sessionBox}
       {accountOff && <AccountBanner />}
@@ -201,7 +216,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
           {sessionBox}
           <DriverCard d={driverA} slot="A" color={colorA} />
           <DriverCard d={driverB} slot="B" color={colorB} />
-          <Box title="Torre de tempos" className="lv-tower-box" aside="clique para pôr em foco">
+          <Box title={t('Torre de tempos', 'Timing tower')} className="lv-tower-box" aside={t('clique para pôr em foco', 'click to focus')}>
             <LiveTower drivers={s.drivers} focus={focus} pair={[pairA, pairB]} onToggle={onToggle} />
           </Box>
           <LiveMap s={s} track={track} focus={focus} onToggle={onToggle} colors={colors} />
@@ -214,7 +229,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
             isRace={isRace}
           />
           <WeatherBox w={s.weather} history={s.weatherHistory ?? NO_WEATHER} />
-          <Box title="Telemetria da volta" className="lv-tel" help="telemetria">
+          <Box title={t('Telemetria da volta', 'Lap telemetry')} className="lv-tel" help="telemetria">
             <TracesRequest drivers={[driverA, driverB]} requestTraces={requestTraces} />
             <LapTraces
               traces={s.traces ?? NO_TRACES}
@@ -223,7 +238,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
               lapLength={track?.lapLength ?? null}
             />
           </Box>
-          <Box title="Direção de prova" className="lv-rc" help="bandeiras" aside="sessão inteira">
+          <Box title={t('Direção de prova', 'Race control')} className="lv-rc" help="bandeiras" aside={t('sessão inteira', 'whole session')}>
             <RaceControlFeed
               messages={s.raceControl ?? []}
               count={null}
@@ -236,7 +251,11 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
         </div>
       )}
       <p className="foot">
-        Feed oficial de live timing da F1 (não documentado; uso pessoal). Backend em {LIVE_URL}.
+        {t(
+          'Feed oficial de live timing da F1 (não documentado; uso pessoal). Backend em',
+          'Official F1 live timing feed (undocumented; personal use). Backend at',
+        )}{' '}
+        {LIVE_URL}.
       </p>
     </section>
   )
@@ -256,12 +275,12 @@ function TracesRequest({ drivers, requestTraces }: { drivers: (LiveDriver | null
 
 function statusLabel(status: string | null): string | null {
   const map: Record<string, string> = {
-    Inactive: 'aguardando início',
-    Started: 'em andamento',
-    Aborted: 'interrompida',
-    Finished: 'encerrada',
-    Finalised: 'resultado final',
-    Ends: 'encerrada',
+    Inactive: t('aguardando início', 'waiting to start'),
+    Started: t('em andamento', 'in progress'),
+    Aborted: t('interrompida', 'suspended'),
+    Finished: t('encerrada', 'finished'),
+    Finalised: t('resultado final', 'final result'),
+    Ends: t('encerrada', 'finished'),
   }
   return status ? (map[status] ?? status) : null
 }
@@ -271,18 +290,24 @@ function Offline({ status }: { status: LiveStatus }) {
     <section className="live">
       <div className="hero">
         <div className="hero-title">
-          <span className="kicker">Ao vivo</span>
-          <h1>Backend desligado</h1>
-          <p>{status === 'connecting' ? 'Conectando…' : `Sem resposta de ${LIVE_URL}. Tentando de novo a cada 2 s.`}</p>
+          <span className="kicker">{t('Ao vivo', 'Live')}</span>
+          <h1>{t('Backend desligado', 'Backend offline')}</h1>
+          <p>
+            {status === 'connecting'
+              ? t('Conectando…', 'Connecting…')
+              : t(`Sem resposta de ${LIVE_URL}. Tentando de novo a cada 2 s.`, `No response from ${LIVE_URL}. Retrying every 2 s.`)}
+          </p>
         </div>
       </div>
       <div className="dash">
-        <Card title="Como ligar" span={12}>
-          <p>Num terminal, dentro da pasta do projeto:</p>
+        <Card title={t('Como ligar', 'How to start it')} span={12}>
+          <p>{t('Num terminal, dentro da pasta do projeto:', 'In a terminal, inside the project folder:')}</p>
           <pre className="code">{START_HELP}</pre>
           <p className="muted">
-            Com o backend ligado, entre com a sua conta F1 TV pelo botão que aparece nesta aba. Não precisa de mais nada no
-            terminal.
+            {t(
+              'Com o backend ligado, entre com a sua conta F1 TV pelo botão que aparece nesta aba. Não precisa de mais nada no terminal.',
+              'With the backend running, sign in to your F1 TV account using the button that appears on this tab. Nothing else is needed in the terminal.',
+            )}
           </p>
         </Card>
       </div>
@@ -306,17 +331,17 @@ function AccountLine({ account, now }: { account: LiveAccount; now: number }) {
   const kind = accountKind(account, now)
   const expires = account.expires ?? 0
   return (
-    <span className={`lv-acct acct-${kind}`} title="Conta F1 TV do backend">
+    <span className={`lv-acct acct-${kind}`} title={t('Conta F1 TV do backend', 'Backend F1 TV account')}>
       <i className="acct-dot" aria-hidden="true" />
       F1 TV{' '}
       {kind === 'ok' ? (
-        <span className="muted" title={`Conectada até ${formatExpiry(expires)}`}>
-          até {formatExpiry(expires).split(' às')[0]}
+        <span className="muted" title={`${t('Conectada até', 'Connected until')} ${formatExpiry(expires)}`}>
+          {t('até', 'until')} {formatExpiry(expires).split(` ${t('às', 'at')}`)[0]}
         </span>
       ) : (
         <>
-          {kind === 'expiring' ? `vence em ${formatRemaining(expires - now)}` : 'desconectada'}{' '}
-          <LoginLink className="acct-link">{kind === 'expiring' ? 'Renovar ↗' : 'Entrar ↗'}</LoginLink>
+          {kind === 'expiring' ? t(`vence em ${formatRemaining(expires - now)}`, `expires in ${formatRemaining(expires - now)}`) : t('desconectada', 'disconnected')}{' '}
+          <LoginLink className="acct-link">{kind === 'expiring' ? t('Renovar ↗', 'Renew ↗') : t('Entrar ↗', 'Sign in ↗')}</LoginLink>
         </>
       )}
     </span>
@@ -327,11 +352,16 @@ function AccountBanner() {
   return (
     <div className="account-banner" role="status">
       <div>
-        <b>Conecte sua conta F1 TV</b>
-        <span>O ao vivo e o download de novas sessões precisam dela. As gravações que você já tem continuam funcionando.</span>
+        <b>{t('Conecte sua conta F1 TV', 'Connect your F1 TV account')}</b>
+        <span>
+          {t(
+            'O ao vivo e o download de novas sessões precisam dela. As gravações que você já tem continuam funcionando.',
+            'Live mode and downloading new sessions need it. The recordings you already have keep working.',
+          )}
+        </span>
       </div>
       <LoginLink className="btn">
-        Entrar com a F1 TV <span aria-hidden="true">↗</span>
+        {t('Entrar com a F1 TV', 'Sign in with F1 TV')} <span aria-hidden="true">↗</span>
       </LoginLink>
     </div>
   )
@@ -369,15 +399,15 @@ function ReplayBar({
     <div className="replay-bar">
       {onChoose ? (
         <button className={`chip choose-btn ${choosing ? 'on' : ''}`} onClick={onChoose} aria-expanded={choosing}>
-          Trocar sessão
+          {t('Trocar sessão', 'Change session')}
         </button>
       ) : (
-        <span className="muted">Simulação de {s.source.recording}</span>
+        <span className="muted">{t(`Simulação de ${s.source.recording}`, `Simulating ${s.source.recording}`)}</span>
       )}
       <button
         className="icon-btn play"
         onClick={() => send({ cmd: 'pause', value: !s.source.paused })}
-        aria-label={s.source.paused ? 'Continuar' : 'Pausar'}
+        aria-label={s.source.paused ? t('Continuar', 'Resume') : t('Pausar', 'Pause')}
       >
         {s.source.paused ? '▶' : '❚❚'}
       </button>
@@ -391,14 +421,14 @@ function ReplayBar({
           onChange={(e) => setSeek(Number(e.target.value))}
           onPointerUp={commit}
           onKeyUp={commit}
-          aria-label="Ponto da gravação"
+          aria-label={t('Ponto da gravação', 'Recording position')}
         />
       </div>
       <span className="clock" aria-busy={waiting}>
         {formatClock(value)} <span className="muted">/ {formatClock(duration)}</span>
-        {waiting && <span className="muted"> · indo…</span>}
+        {waiting && <span className="muted"> · {t('indo…', 'seeking…')}</span>}
       </span>
-      <div className="speeds" role="group" aria-label="Velocidade">
+      <div className="speeds" role="group" aria-label={t('Velocidade', 'Speed')}>
         {SPEEDS.map((v) => (
           <button key={v} className={v === s.source.speed ? 'active' : undefined} onClick={() => send({ cmd: 'speed', value: v })}>
             {v}×
@@ -411,14 +441,14 @@ function ReplayBar({
 
 // ---------- Escolha da sessão ----------
 
-const dateTime = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('pt-BR', opts)
+const dateTime = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString(locale(), opts)
 
 /** No modo automático: quando o ao vivo liga sozinho. */
 function NextLive({ next }: { next: LiveScheduled }) {
   const when = dateTime(next.start, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   return (
     <p className="next-live">
-      <span className="live-badge">Ao vivo automático</span> {next.label}, {when}
+      <span className="live-badge">{t('Ao vivo automático', 'Auto live')}</span> {next.label}, {when}
     </p>
   )
 }
@@ -427,7 +457,7 @@ function DownloadNotice({ loading }: { loading: NonNullable<LiveSnapshot['source
   return (
     <div className="notice download">
       <span>
-        Baixando <b>{loading.label}</b> do arquivo da F1…
+        {t('Baixando', 'Downloading')} <b>{loading.label}</b> {t('do arquivo da F1…', 'from the F1 archive…')}
       </span>
       <progress max={loading.total} value={loading.done} />
       <span className="muted mono">
@@ -463,12 +493,12 @@ function SessionChooser({
 
   return (
     <Card
-      title="Escolher sessão"
+      title={t('Escolher sessão', 'Choose a session')}
       span={12}
       className="chooser"
       aside={
         <div className="chooser-aside">
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Temporada">
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={t('Temporada', 'Season')}>
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}
@@ -476,7 +506,7 @@ function SessionChooser({
             ))}
           </select>
           {onClose && (
-            <button className="icon-btn" onClick={onClose} aria-label="Fechar">
+            <button className="icon-btn" onClick={onClose} aria-label={t('Fechar', 'Close')}>
               ✕
             </button>
           )}
@@ -485,9 +515,9 @@ function SessionChooser({
     >
       {data?.error && <p className="notice warn">{data.error}</p>}
       {!data ? (
-        <p className="muted loading">Carregando as sessões de {year}…</p>
+        <p className="muted loading">{t(`Carregando as sessões de ${year}…`, `Loading ${year} sessions…`)}</p>
       ) : data.meetings.length === 0 ? (
-        <p className="muted">Nenhuma sessão de {year} disponível.</p>
+        <p className="muted">{t(`Nenhuma sessão de ${year} disponível.`, `No ${year} sessions available.`)}</p>
       ) : (
         <ol className="chooser-list">
           {[...data.meetings].reverse().map((m, i) => (
@@ -507,7 +537,7 @@ function SessionChooser({
                       className={`chip ${current ? 'on current' : ''} ${x.recorded ? 'recorded' : 'ghost'}`}
                       disabled={busy || current}
                       onClick={() => onSelect(x.path)}
-                      title={`${when}${x.recorded ? ' · já baixada' : ' · baixa do arquivo da F1'}`}
+                      title={`${when}${x.recorded ? t(' · já baixada', ' · already downloaded') : t(' · baixa do arquivo da F1', ' · downloads from the F1 archive')}`}
                     >
                       {!x.recorded && <span aria-hidden="true">↓</span>}
                       {SESSION_NAME[x.name ?? ''] ?? x.name}
@@ -520,8 +550,10 @@ function SessionChooser({
         </ol>
       )}
       <p className="foot">
-        Sessões com ↓ ainda não foram baixadas: ao escolher, o servidor baixa do arquivo da F1 (cerca de 1 min) e guarda em
-        live/recordings/. No fim de semana de GP, o ao vivo entra sozinho no horário da sessão.
+        {t(
+          'Sessões com ↓ ainda não foram baixadas: ao escolher, o servidor baixa do arquivo da F1 (cerca de 1 min) e guarda em live/recordings/. No fim de semana de GP, o ao vivo entra sozinho no horário da sessão.',
+          'Sessions marked ↓ haven’t been downloaded yet: when you pick one, the server downloads it from the F1 archive (about 1 min) and stores it in live/recordings/. On a GP weekend, live mode switches on by itself at session time.',
+        )}
       </p>
     </Card>
   )
@@ -630,39 +662,41 @@ function LiveMap({
 
   return (
     <Box
-      title={`Pista${s.session.circuit ? ` · ${s.session.circuit}` : ''}`}
+      title={`${t('Pista', 'Track')}${s.session.circuit ? ` · ${s.session.circuit}` : ''}`}
       className="lv-map"
       aside={
         <>
           {s.trackStatus && mode === 'cars' && <span className={`flag flag-${s.trackStatus}`}>{TRACK_STATUS_LABEL[s.trackStatus]}</span>}
-          <span className="seg" role="group" aria-label="O que o mapa mostra">
+          <span className="seg" role="group" aria-label={t('O que o mapa mostra', 'What the map shows')}>
             <button className={mode === 'cars' ? 'active' : undefined} aria-pressed={mode === 'cars'} onClick={() => setMode('cars')}>
-              Carros
+              {t('Carros', 'Cars')}
             </button>
             <button className={mode === 'dominance' ? 'active' : undefined} aria-pressed={mode === 'dominance'} onClick={() => setMode('dominance')}>
-              Domínio
+              {t('Domínio', 'Dominance')}
             </button>
           </span>
         </>
       }
     >
       {!proj || !viewBox ? (
-        <p className="muted loading">Esperando as posições dos carros…</p>
+        <p className="muted loading">{t('Esperando as posições dos carros…', 'Waiting for car positions…')}</p>
       ) : mode === 'dominance' ? (
         outline ? (
           <DominanceMap outline={outline} proj={proj} dominance={s.dominance ?? null} colors={colors} />
         ) : (
-          <p className="muted loading">O domínio aparece quando o traçado da pista estiver pronto.</p>
+          <p className="muted loading">{t('O domínio aparece quando o traçado da pista estiver pronto.', 'Dominance appears once the track layout is ready.')}</p>
         )
       ) : (
         <div className="track-wrap">
-          <svg viewBox={proj.viewBox} className="track-map" role="img" aria-label={`Traçado de ${s.session.circuit ?? ''}`}>
+          <svg viewBox={proj.viewBox} className="track-map" role="img" aria-label={t(`Traçado de ${s.session.circuit ?? ''}`, `${s.session.circuit ?? ''} layout`)}>
             {trackLayer}
           </svg>
           <CarsCanvas viewBox={viewBox} cars={cars} labelSize={proj.size * 0.028} onPick={onToggle} snapDistance={proj.size * 0.15} />
         </div>
       )}
-      {!outline && proj && mode === 'cars' && <p className="foot">O traçado aparece depois que um carro completa uma volta limpa.</p>}
+      {!outline && proj && mode === 'cars' && (
+        <p className="foot">{t('O traçado aparece depois que um carro completa uma volta limpa.', 'The layout appears once a car completes a clean lap.')}</p>
+      )}
     </Box>
   )
 }
@@ -672,9 +706,9 @@ function LiveMap({
 const NO_TRACES: LiveTraces = {}
 const NO_WEATHER: WeatherSample[] = []
 const TRACE_CHARTS = [
-  { key: 'speed', label: 'Velocidade (km/h)', h: 104, min: 0, max: 360, step: false, ticks: [100, 200, 300] },
-  { key: 'throttle', label: 'Acelerador (%)', h: 46, min: 0, max: 100, step: false, ticks: [50] },
-  { key: 'brake', label: 'Freio', h: 22, min: 0, max: 1, step: true, ticks: [] },
+  { key: 'speed', label: () => t('Velocidade (km/h)', 'Speed (km/h)'), h: 104, min: 0, max: 360, step: false, ticks: [100, 200, 300] },
+  { key: 'throttle', label: () => t('Acelerador (%)', 'Throttle (%)'), h: 46, min: 0, max: 100, step: false, ticks: [50] },
+  { key: 'brake', label: () => t('Freio', 'Brake'), h: 22, min: 0, max: 1, step: true, ticks: [] },
 ] as const
 
 type LiveTraces = NonNullable<LiveSnapshot['traces']>
@@ -692,7 +726,11 @@ const LapTraces = memo(
     const hasData = lines.some((x) => x.current || x.previous)
 
     if (!hasData) {
-      return <p className="muted traces-empty">Os gráficos da volta aparecem depois que o piloto cruza a linha de chegada.</p>
+      return (
+        <p className="muted traces-empty">
+          {t('Os gráficos da volta aparecem depois que o piloto cruza a linha de chegada.', 'Lap charts appear after the driver crosses the finish line.')}
+        </p>
+      )
     }
     return (
       <div className="lap-traces">
@@ -700,16 +738,16 @@ const LapTraces = memo(
           {lines.map((x) => (
             <span key={x.d.driver}>
               <i style={{ background: x.color }} />
-              {x.d.driver} {x.current ? `volta ${x.current.lap}` : ''}
+              {x.d.driver} {x.current ? `${t('volta', 'lap')} ${x.current.lap}` : ''}
             </span>
           ))}
-          <span className="muted">tracejado: volta anterior</span>
+          <span className="muted">{t('tracejado: volta anterior', 'dashed: previous lap')}</span>
         </div>
         {TRACE_CHARTS.map((c) => (
           <div key={c.key} className="trace-chart">
-            <span className="trace-label">{c.label}</span>
+            <span className="trace-label">{c.label()}</span>
             <TraceCanvas
-              label={c.label}
+              label={c.label()}
               height={c.h}
               min={c.min}
               max={c.max}

@@ -4,9 +4,11 @@ import { loadDrivers } from '../lib/data'
 import { DRIVER_SORTS, careerRates, flag, listDrivers, type DriverSort } from '../lib/drivers'
 import { routeHref, useAsync } from '../lib/route'
 import type { DataIndex, DriverCareer, DriverMark, DriversFile } from '../types/data'
+import { countryName, locale, t } from '../lib/i18n'
 
 const go = (driver: string | null) => (window.location.hash = routeHref({ view: 'drivers', driver }))
-const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+const fmt = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 })
+const fmt1 = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /**
  * Pilotos: um cartão por piloto do grid e, ao clicar, a carreira inteira (Jolpica-F1).
@@ -20,10 +22,11 @@ export default function DriversView({ index, driver }: { index: DataIndex; drive
   if (!year || data === null) {
     return year && data === null ? (
       <p className="notice">
-        Carreiras ainda não exportadas. Rode <code>python export_drivers.py {year}</code> em <code>pipeline/</code>.
+        {t('Carreiras ainda não exportadas. Rode', 'Careers not exported yet. Run')} <code>python export_drivers.py {year}</code>{' '}
+        {t('em', 'in')} <code>pipeline/</code>.
       </p>
     ) : (
-      <p className="notice">Carregando…</p>
+      <p className="notice">{t('Carregando…', 'Loading…')}</p>
     )
   }
   return <Drivers file={data} driver={driver} />
@@ -40,18 +43,27 @@ function Drivers({ file, driver }: { file: DriversFile; driver: string | null })
     <section className="drivers">
       <div className="dr-hero">
         <div>
-          <div className="kicker">Grid de {file.year}</div>
-          <h1>Pilotos</h1>
+          <div className="kicker">{t(`Grid de ${file.year}`, `${file.year} grid`)}</div>
+          <h1>{t('Pilotos', 'Drivers')}</h1>
           <p className="muted">
-            {file.drivers.length} pilotos e {teams} equipes. Toque num piloto para ver a carreira inteira.
+            {t(
+              `${file.drivers.length} pilotos e ${teams} equipes. Toque num piloto para ver a carreira inteira.`,
+              `${file.drivers.length} drivers and ${teams} teams. Tap a driver to see their whole career.`,
+            )}
           </p>
         </div>
         <label className="gd-search">
           <span aria-hidden="true">⌕</span>
-          <input type="search" placeholder="Buscar piloto ou equipe" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar piloto" />
+          <input
+            type="search"
+            placeholder={t('Buscar piloto ou equipe', 'Search driver or team')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={t('Buscar piloto', 'Search driver')}
+          />
         </label>
       </div>
-      <div className="gd-chips" role="group" aria-label="Ordenar pilotos">
+      <div className="gd-chips" role="group" aria-label={t('Ordenar pilotos', 'Sort drivers')}>
         {DRIVER_SORTS.map((s) => (
           <button key={s.id} type="button" className={s.id === sort ? 'on' : undefined} aria-pressed={s.id === sort} onClick={() => setSort(s.id)}>
             {s.label}
@@ -62,11 +74,14 @@ function Drivers({ file, driver }: { file: DriversFile; driver: string | null })
         {shown.map((d) => (
           <DriverCard key={d.id} d={d} year={file.year} />
         ))}
-        {shown.length === 0 && <p className="muted">Nenhum piloto com “{query}”.</p>}
+        {shown.length === 0 && <p className="muted">{t(`Nenhum piloto com “${query}”.`, `No driver matches “${query}”.`)}</p>}
       </div>
       <p className="foot">
-        Dados: Jolpica-F1, todas as corridas de cada piloto · atualizado após a rodada {file.afterRound} ·{' '}
-        {new Date(file.generatedAt).toLocaleString('pt-BR')}
+        {t(
+          `Dados: Jolpica-F1, todas as corridas de cada piloto · atualizado após a rodada ${file.afterRound}`,
+          `Data: Jolpica-F1, every race of each driver · updated after round ${file.afterRound}`,
+        )}{' '}
+        · {new Date(file.generatedAt).toLocaleString(locale())}
       </p>
       {open && <Career d={open} afterRound={file.afterRound} year={file.year} />}
     </section>
@@ -80,7 +95,7 @@ function DriverCard({ d, year }: { d: DriverCareer; year: number }) {
         {d.number}
       </span>
       {d.code && <DriverCutout code={d.code} className="dr-photo" />}
-      {d.titles.length > 0 && <span className="dr-trophy">{d.titles.length}× campeão</span>}
+      {d.titles.length > 0 && <span className="dr-trophy">{t(`${d.titles.length}× campeão`, `${d.titles.length}× champion`)}</span>}
       <div className="dr-top">
         <span className="dr-av">{d.code}</span>
         <div>
@@ -93,15 +108,15 @@ function DriverCard({ d, year }: { d: DriverCareer; year: number }) {
       </div>
       <div className="dr-nums">
         <div>
-          <span className="lbl">Títulos</span>
+          <span className="lbl">{t('Títulos', 'Titles')}</span>
           <b className={d.titles.length ? 'gold' : undefined}>{d.titles.length}</b>
         </div>
         <div>
-          <span className="lbl">Vitórias</span>
+          <span className="lbl">{t('Vitórias', 'Wins')}</span>
           <b>{d.wins}</b>
         </div>
         <div>
-          <span className="lbl">Pódios</span>
+          <span className="lbl">{t('Pódios', 'Podiums')}</span>
           <b>{d.podiums}</b>
         </div>
         <div>
@@ -137,8 +152,8 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
   return (
     <>
       <div className="tm-back" onClick={() => go(null)} />
-      <div className="dr-modal" role="dialog" aria-modal="true" aria-label={`Carreira de ${d.givenName} ${d.familyName}`} style={{ ['--c' as string]: d.teamColor }}>
-        <button type="button" className="dr-x" onClick={() => go(null)} aria-label="Fechar">
+      <div className="dr-modal" role="dialog" aria-modal="true" aria-label={t(`Carreira de ${d.givenName} ${d.familyName}`, `${d.givenName} ${d.familyName}’s career`)} style={{ ['--c' as string]: d.teamColor }}>
+        <button type="button" className="dr-x" onClick={() => go(null)} aria-label={t('Fechar', 'Close')}>
           ×
         </button>
         <header className="dr-head">
@@ -152,9 +167,9 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
             <h2>{d.familyName}</h2>
             <div className="dr-meta">
               <span>
-                {flag(d.countryCode)} {d.country}
+                {flag(d.countryCode)} {countryName(d.countryCode, d.country)}
               </span>
-              <span>{d.age} anos</span>
+              <span>{t(`${d.age} anos`, `${d.age} years old`)}</span>
               <span>
                 #{d.number ?? '—'} · {d.team}
               </span>
@@ -167,7 +182,7 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
                 {d.titles.map((y) => (
                   <span key={y}>
                     🏆 {y}
-                    {y === year ? ' (garantido)' : ''}
+                    {y === year ? t(' (garantido)', ' (clinched)') : ''}
                   </span>
                 ))}
               </div>
@@ -175,37 +190,37 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
           </div>
           <div className="dr-links">
             <a href={d.links.f1} target="_blank" rel="noopener noreferrer">
-              Página oficial na F1 ↗
+              {t('Página oficial na F1 ↗', 'Official F1 page ↗')}
             </a>
             {d.links.wikipedia && (
               <a href={d.links.wikipedia} target="_blank" rel="noopener noreferrer">
-                Wikipédia ↗
+                {t('Wikipédia ↗', 'Wikipedia ↗')}
               </a>
             )}
           </div>
         </header>
         <div className="dr-body">
           <div className="dr-tiles">
-            <Tile label="Títulos" value={d.titles.length} gold={d.titles.length > 0} />
-            <Tile label="Largadas" value={d.starts} />
-            <Tile label="Vitórias" value={d.wins} />
-            <Tile label="Pódios" value={d.podiums} />
+            <Tile label={t('Títulos', 'Titles')} value={d.titles.length} gold={d.titles.length > 0} />
+            <Tile label={t('Largadas', 'Starts')} value={d.starts} />
+            <Tile label={t('Vitórias', 'Wins')} value={d.wins} />
+            <Tile label={t('Pódios', 'Podiums')} value={d.podiums} />
             <Tile label="Poles" value={d.poles} />
-            <Tile label="Voltas + rápidas" value={d.fastestLaps} />
-            <Tile label="Pontos" value={fmt(d.careerPoints)} />
-            <Tile label="Abandonos" value={d.dnf} />
+            <Tile label={t('Voltas + rápidas', 'Fastest laps')} value={d.fastestLaps} />
+            <Tile label={t('Pontos', 'Points')} value={fmt(d.careerPoints)} />
+            <Tile label={t('Abandonos', 'Retirements')} value={d.dnf} />
           </div>
           <div className="dr-rates">
-            <Rate label="Vitórias por largada" value={rates.winRate} text={`${rates.winRate.toFixed(1).replace('.', ',')}%`} />
-            <Rate label="Pódios por largada" value={rates.podiumRate} text={`${rates.podiumRate.toFixed(1).replace('.', ',')}%`} />
-            <Rate label="Pontos por corrida" value={(rates.pointsPerStart / 25) * 100} text={rates.pointsPerStart.toFixed(1).replace('.', ',')} />
+            <Rate label={t('Vitórias por largada', 'Wins per start')} value={rates.winRate} text={`${fmt1(rates.winRate)}%`} />
+            <Rate label={t('Pódios por largada', 'Podiums per start')} value={rates.podiumRate} text={`${fmt1(rates.podiumRate)}%`} />
+            <Rate label={t('Pontos por corrida', 'Points per race')} value={(rates.pointsPerStart / 25) * 100} text={fmt1(rates.pointsPerStart)} />
           </div>
           <div className="dr-two">
             <div className="dr-panel">
               <h3>
-                Posição no campeonato
+                {t('Posição no campeonato', 'Championship position')}
                 <small>
-                  {d.seasons.length} {d.seasons.length === 1 ? 'temporada' : 'temporadas'}
+                  {d.seasons.length} {d.seasons.length === 1 ? t('temporada', 'season') : t('temporadas', 'seasons')}
                 </small>
               </h3>
               <ChampionshipChart d={d} />
@@ -226,52 +241,56 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
               </div>
             </div>
             <div className="dr-panel">
-              <h3>Marcos</h3>
+              <h3>{t('Marcos', 'Milestones')}</h3>
               <ul className="dr-miles">
                 <li>
-                  <span>Estreia</span>
+                  <span>{t('Estreia', 'Debut')}</span>
                   <span>{mark(d.debut, true)}</span>
                 </li>
                 <li>
-                  <span>Primeiro pódio</span>
+                  <span>{t('Primeiro pódio', 'First podium')}</span>
                   <span>{mark(d.firstPodium)}</span>
                 </li>
                 <li>
-                  <span>Primeira vitória</span>
-                  <span>{d.firstWin ? mark(d.firstWin, true) : 'ainda não venceu'}</span>
+                  <span>{t('Primeira vitória', 'First win')}</span>
+                  <span>{d.firstWin ? mark(d.firstWin, true) : t('ainda não venceu', 'no wins yet')}</span>
                 </li>
                 <li>
-                  <span>Última vitória</span>
+                  <span>{t('Última vitória', 'Latest win')}</span>
                   <span>{mark(d.lastWin)}</span>
                 </li>
                 <li>
-                  <span>Melhor resultado</span>
-                  <span>{d.bestFinish ? `P${d.bestFinish}${d.bestFinishCount > 1 ? ` (${d.bestFinishCount} vezes)` : ''}` : '—'}</span>
+                  <span>{t('Melhor resultado', 'Best finish')}</span>
+                  <span>
+                    {d.bestFinish
+                      ? `P${d.bestFinish}${d.bestFinishCount > 1 ? ` (${t(`${d.bestFinishCount} vezes`, `${d.bestFinishCount} times`)})` : ''}`
+                      : '—'}
+                  </span>
                 </li>
                 <li>
-                  <span>Melhor no campeonato</span>
+                  <span>{t('Melhor no campeonato', 'Best championship finish')}</span>
                   <span>
                     {d.bestChampionship ? `P${d.bestChampionship}` : '—'}
-                    {d.titles.length > 0 && ` · ${d.titles.length} ${d.titles.length === 1 ? 'título' : 'títulos'}`}
+                    {d.titles.length > 0 && ` · ${d.titles.length} ${d.titles.length === 1 ? t('título', 'title') : t('títulos', 'titles')}`}
                   </span>
                 </li>
               </ul>
             </div>
           </div>
           <div className="dr-panel">
-            <h3>Temporada a temporada</h3>
+            <h3>{t('Temporada a temporada', 'Season by season')}</h3>
             <div className="table-wrap">
               <table className="dr-seasons">
                 <thead>
                   <tr>
-                    <th>Ano</th>
-                    <th>Equipe</th>
+                    <th>{t('Ano', 'Year')}</th>
+                    <th>{t('Equipe', 'Team')}</th>
                     <th>Pos.</th>
-                    <th>Pontos</th>
-                    <th>Vitórias</th>
-                    <th className="hide-sm">Pódios</th>
+                    <th>{t('Pontos', 'Points')}</th>
+                    <th>{t('Vitórias', 'Wins')}</th>
+                    <th className="hide-sm">{t('Pódios', 'Podiums')}</th>
                     <th className="hide-sm">Poles</th>
-                    <th className="hide-sm">Corridas</th>
+                    <th className="hide-sm">{t('Corridas', 'Races')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -297,7 +316,7 @@ function Career({ d, afterRound, year }: { d: DriverCareer; afterRound: number; 
             </div>
             {d.seasons.some((s) => s.year === year) && (
               <p className="foot">
-                {year} em andamento: após a rodada {afterRound}.
+                {t(`${year} em andamento: após a rodada ${afterRound}.`, `${year} in progress: after round ${afterRound}.`)}
               </p>
             )}
           </div>
@@ -341,7 +360,7 @@ function ChampionshipChart({ d }: { d: DriverCareer }) {
   const bw = Math.min(34, step - 4)
   const Y = (p: number) => T + ((Math.min(p, MAX) - 1) / (MAX - 1)) * (H - T - B)
   return (
-    <svg className="dr-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Posição no campeonato por temporada">
+    <svg className="dr-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('Posição no campeonato por temporada', 'Championship position by season')}>
       {[1, 5, 10, 15, 20].map((p) => (
         <g key={p}>
           <line x1={L} x2={W} y1={Y(p)} y2={Y(p)} stroke="var(--border)" />
@@ -357,7 +376,7 @@ function ChampionshipChart({ d }: { d: DriverCareer }) {
         return (
           <g key={s.year}>
             <rect x={x} y={top} width={bw} height={Math.max(3, H - B - top)} rx="3" fill={title ? '#f5c84c' : s.color} opacity={s.position ? 1 : 0.35}>
-              <title>{`${s.year}: ${s.position ? `P${s.position}` : 'sem posição'} · ${s.teams.join(', ')}`}</title>
+              <title>{`${s.year}: ${s.position ? `P${s.position}` : t('sem posição', 'no position')} · ${s.teams.join(', ')}`}</title>
             </rect>
             <text x={x + bw / 2} y={top - 4} fill={title ? '#f5c84c' : 'var(--text)'} fontSize="10" fontWeight="700" textAnchor="middle">
               {s.position ?? '—'}

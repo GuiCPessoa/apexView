@@ -28,6 +28,7 @@ import {
 } from '../lib/h2h'
 import { routeHref, useAsync } from '../lib/route'
 import type { DataIndex, Standings } from '../types/data'
+import { locale, ord, t } from '../lib/i18n'
 
 /** Troca de confronto pelo endereço (links compartilháveis). */
 function navigate(href: string) {
@@ -44,7 +45,7 @@ function cumulative<T extends { a: number; b: number }>(rows: T[]): (T & { ca: n
   return out
 }
 
-const nf = (d: number) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })
+const nf = (d: number) => new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d })
 const fmt = (v: number, d = 3) => nf(d).format(v)
 const short = (name: string) => name.replace(/ Grand Prix$/, '')
 
@@ -58,7 +59,9 @@ function formatStat(s: Stat, v: number | null): string {
 const MODES: { mode: H2HMode; label: string; icon: ReactNode }[] = [
   {
     mode: 'mates',
-    label: 'Companheiros',
+    get label() {
+      return t('Companheiros', 'Teammates')
+    },
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="8" cy="8" r="3.2" />
@@ -69,7 +72,9 @@ const MODES: { mode: H2HMode; label: string; icon: ReactNode }[] = [
   },
   {
     mode: 'drivers',
-    label: 'Pilotos',
+    get label() {
+      return t('Pilotos', 'Drivers')
+    },
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="12" cy="8" r="3.5" />
@@ -79,7 +84,9 @@ const MODES: { mode: H2HMode; label: string; icon: ReactNode }[] = [
   },
   {
     mode: 'teams',
-    label: 'Equipes',
+    get label() {
+      return t('Equipes', 'Teams')
+    },
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M4 21V4M4 4h12l-2 4 2 4H4" />
@@ -98,14 +105,15 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
   const [table, setTable] = useState(false)
   const detailRef = useRef<HTMLDivElement>(null)
 
-  if (!year) return <p className="notice">Nenhuma temporada exportada.</p>
+  if (!year) return <p className="notice">{t('Nenhuma temporada exportada.', 'No season exported.')}</p>
   if (error) return <p className="notice error">{error}</p>
-  if (!data) return <p className="notice">Carregando…</p>
+  if (!data) return <p className="notice">{t('Carregando…', 'Loading…')}</p>
   const [h2h, standings] = data
   if (!h2h || !h2h.rounds.length)
     return (
       <p className="notice">
-        Ainda não há corridas de {year} para comparar. Rode <code>python export_session.py {year} …</code> em <code>pipeline/</code>.
+        {t(`Ainda não há corridas de ${year} para comparar. Rode`, `No ${year} races to compare yet. Run`)} <code>python export_session.py {year} …</code>{' '}
+        {t('em', 'in')} <code>pipeline/</code>.
       </p>
     )
 
@@ -132,8 +140,8 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
     const set = (a: string, b: string) => go('teams', `${teamKey(a)}-${teamKey(b)}`)
     selector = (
       <Pickers
-        labelA="Equipe A"
-        labelB="Equipe B"
+        labelA={t('Equipe A', 'Team A')}
+        labelB={t('Equipe B', 'Team B')}
         a={A}
         b={B}
         options={teams.map((t) => ({ value: t, label: teamShort(t) }))}
@@ -148,7 +156,7 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
       const c = constructorOf(t, constructors)
       return c ? (
         <>
-          <b>{c.position}º</b> · {fmt(c.points, 0)} pts
+          <b>{ord(c.position)}</b> · {fmt(c.points, 0)} pts
         </>
       ) : null
     }
@@ -203,8 +211,8 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
       b = seen[pb] && pb !== a ? pb : (driverList.find((x) => x !== a) ?? a)
       selector = (
         <Pickers
-          labelA="Piloto A"
-          labelB="Piloto B"
+          labelA={t('Piloto A', 'Driver A')}
+          labelB={t('Piloto B', 'Driver B')}
           a={a}
           b={b}
           groups={teams.map((t) => ({
@@ -225,7 +233,7 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
         <>
           {s && (
             <>
-              <b>{s.position}º</b> · {fmt(s.points, 0)} pts ·{' '}
+              <b>{ord(s.position)}</b> · {fmt(s.points, 0)} pts ·{' '}
             </>
           )}
           {teamShort(seen[x].team)}
@@ -286,15 +294,20 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
       <div className="hero">
         <div className="hero-title">
           <span className="kicker">
-            <span className="muted">Temporada {year} · </span>após {afterRound} rodadas
+            <span className="muted">
+              {t('Temporada', 'Season')} {year} ·{' '}
+            </span>
+            {t(`após ${afterRound} rodadas`, `after ${afterRound} rounds`)}
           </span>
           <h1>Head to head</h1>
           <p>
-            Quem leva a melhor: companheiros de equipe, dois pilotos quaisquer do grid ou duas equipes. Só contam os GPs que os dois lados
-            disputaram.
+            {t(
+              'Quem leva a melhor: companheiros de equipe, dois pilotos quaisquer do grid ou duas equipes. Só contam os GPs que os dois lados disputaram.',
+              'Who comes out on top: teammates, any two drivers on the grid or two teams. Only the Grands Prix both sides took part in count.',
+            )}
           </p>
         </div>
-        <nav className="h2h-modes" aria-label="Tipo de confronto">
+        <nav className="h2h-modes" aria-label={t('Tipo de confronto', 'Matchup type')}>
           {MODES.map((m) => (
             <a key={m.mode} href={routeHref({ view: 'h2h', mode: m.mode, pick: null })} className={mode === m.mode ? 'on' : undefined} aria-current={mode === m.mode ? 'page' : undefined}>
               {m.icon}
@@ -308,8 +321,10 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
         {detail}
       </div>
       <p className="foot">
-        Dados: FastF1 (classificações e corridas exportadas) e Jolpica-F1 (pontos com sprints). Ritmo de corrida = mediana das voltas limpas
-        (sem a 1ª volta, entradas e saídas dos boxes e bandeiras).
+        {t(
+          'Dados: FastF1 (classificações e corridas exportadas) e Jolpica-F1 (pontos com sprints). Ritmo de corrida = mediana das voltas limpas (sem a 1ª volta, entradas e saídas dos boxes e bandeiras).',
+          'Data: FastF1 (exported qualifying sessions and races) and Jolpica-F1 (points incl. sprints). Race pace = median of clean laps (excluding lap 1, pit in/out laps and flags).',
+        )}
       </p>
     </section>
   )
@@ -376,28 +391,29 @@ function MatesGrid({
 }) {
   return (
     <div className="h2h-duels">
-      {teams.map((t) => {
-        const pairs = pairsOf(h2h, t, points)
+      {teams.map((team) => {
+        const pairs = pairsOf(h2h, team, points)
         if (!pairs.length) return null
         const p = pairs[0]
         const d = driverDuel(h2h, p.a, p.b, pts)
         const [q, r, pt] = d.stats
-        const [ca, cb] = sideColors(colors[t], colors[t])
-        const c = constructorOf(t, constructors)
+        const [ca, cb] = sideColors(colors[team], colors[team])
+        const c = constructorOf(team, constructors)
         return (
           <button
-            key={t}
+            key={team}
             type="button"
-            className={`h2h-duel ${t === selected ? 'on' : ''}`}
-            style={{ '--tc': colors[t], '--ca': ca, '--cb': cb } as CSSProperties}
-            onClick={() => onPick(t)}
-            aria-pressed={t === selected}
+            className={`h2h-duel ${team === selected ? 'on' : ''}`}
+            style={{ '--tc': colors[team], '--ca': ca, '--cb': cb } as CSSProperties}
+            onClick={() => onPick(team)}
+            aria-pressed={team === selected}
           >
             <span className="h2h-duel-team">
-              {teamShort(t)}
+              {teamShort(team)}
               {c?.position && (
                 <span className="pos">
-                  {c.position}º<span className="long"> construtores</span>
+                  {ord(c.position)}
+                  <span className="long"> {t('construtores', 'constructors')}</span>
                 </span>
               )}
             </span>
@@ -406,7 +422,7 @@ function MatesGrid({
                 <DriverFace code={p.a} className="h2h-av" ring={ca} />
                 <b>{p.a}</b>
               </span>
-              <TeamMark team={t} color={colors[t]} size={38} />
+              <TeamMark team={team} color={colors[team]} size={38} />
               <span className="dn r">
                 <b>{p.b}</b>
                 <DriverFace code={p.b} className="h2h-av" ring={cb} />
@@ -422,7 +438,7 @@ function MatesGrid({
             ))}
             <span className="h2h-duel-foot">
               <span>
-                Pontos <b>{fmt(pt.a ?? 0, 0)}</b> × <b>{fmt(pt.b ?? 0, 0)}</b>
+                {t('Pontos', 'Points')} <b>{fmt(pt.a ?? 0, 0)}</b> × <b>{fmt(pt.b ?? 0, 0)}</b>
               </span>
               {d.qgap != null && (
                 <span>
@@ -431,7 +447,7 @@ function MatesGrid({
               )}
               {pairs.length > 1 && (
                 <span className="also">
-                  também {pairs.slice(1).map((x) => `${x.a} × ${x.b} (${x.rounds} GP${x.rounds > 1 ? 's' : ''})`).join(', ')}
+                  {t('também', 'also')} {pairs.slice(1).map((x) => `${x.a} × ${x.b} (${x.rounds} GP${x.rounds > 1 ? 's' : ''})`).join(', ')}
                 </span>
               )}
             </span>
@@ -492,7 +508,7 @@ function Pickers({
           {opts()}
         </select>
       </label>
-      <button type="button" className="h2h-swap" aria-label="Trocar os lados" onClick={() => onChange(b, a)}>
+      <button type="button" className="h2h-swap" aria-label={t('Trocar os lados', 'Swap sides')} onClick={() => onChange(b, a)}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
           <path d="M4 8h14l-3-3M20 16H6l3 3" />
         </svg>
@@ -557,21 +573,21 @@ function Detail(props: DetailProps) {
         <div className="fo-mid" style={{ order: 1 }}>
           {head.center}
           <span className="fo-vs">VS</span>
-          <span className="fo-score" title="Duelos vencidos: classificação + corrida">
+          <span className="fo-score" title={t('Duelos vencidos: classificação + corrida', 'Duels won: qualifying + race')}>
             <span>{(q.a ?? 0) + (r.a ?? 0)}</span>
             <span className="sep">–</span>
             <span>{(q.b ?? 0) + (r.b ?? 0)}</span>
           </span>
           <span className="fo-sub">
-            duelos vencidos (classificação + corrida)
+            {t('duelos vencidos (classificação + corrida)', 'duels won (qualifying + race)')}
             <br />
-            {rows.length} GPs juntos
+            {t(`${rows.length} GPs juntos`, `${rows.length} GPs together`)}
           </span>
           {head.pairs}
         </div>
       </section>
 
-      <Card title="Placar" span={6} aside={`${A} à esquerda · ${B} à direita`}>
+      <Card title={t('Placar', 'Scoreboard')} span={6} aside={t(`${A} à esquerda · ${B} à direita`, `${A} left · ${B} right`)}>
         <div className="h2h-score">
           {props.duel.stats.map((s) => {
             const w = better(s)
@@ -590,24 +606,24 @@ function Detail(props: DetailProps) {
         </div>
       </Card>
 
-      <Card title="Diferença de ritmo" span={6}>
+      <Card title={t('Diferença de ritmo', 'Pace gap')} span={6}>
         <div className="h2h-deltas">
           {props.kind === 'drivers' ? (
-            <DeltaTile label="Classificação" v={props.duel.qgap} n={props.duel.qgapN} A={A} B={B} unit="s" what="mais rápido" />
+            <DeltaTile label={t('Classificação', 'Qualifying')} v={props.duel.qgap} n={props.duel.qgapN} A={A} B={B} unit="s" what={t('mais rápido', 'faster')} />
           ) : (
             <DeltaTile
-              label="Melhor carro no grid"
+              label={t('Melhor carro no grid', 'Best car on the grid')}
               v={props.duel.grid}
               n={props.duel.rows.filter((x) => x.grid != null).length}
               A={A}
               B={B}
-              unit="posições"
-              what="larga à frente"
+              unit={t('posições', 'places')}
+              what={t('larga à frente', 'starts ahead')}
               dec={1}
-              how="média"
+              how={t('média', 'average')}
             />
           )}
-          <DeltaTile label="Corrida (por volta)" v={props.duel.pace} n={props.duel.paceN} A={A} B={B} unit="s" what="mais rápido" />
+          <DeltaTile label={t('Corrida (por volta)', 'Race (per lap)')} v={props.duel.pace} n={props.duel.paceN} A={A} B={B} unit="s" what={t('mais rápido', 'faster')} />
         </div>
         {props.kind === 'drivers' ? (
           <Diverging
@@ -615,7 +631,7 @@ function Detail(props: DetailProps) {
             A={A}
             B={B}
             cap={1.2}
-            label="Classificação"
+            label={t('Classificação', 'Qualifying')}
             tip={tip}
           />
         ) : (
@@ -625,27 +641,33 @@ function Detail(props: DetailProps) {
             B={B}
             cap={20}
             integer
-            unit="pos."
-            word="à frente"
-            label="Melhor no grid"
+            unit={t('pos.', 'pl.')}
+            word={t('à frente', 'ahead')}
+            label={t('Melhor no grid', 'Best on the grid')}
             tip={tip}
           />
         )}
         <p className="note">
           {props.kind === 'drivers'
-            ? 'Barras: diferença na classificação em cada GP, no último Q que os dois disputaram.'
-            : 'Barras: quantas posições o melhor carro de cada equipe largou à frente, por GP.'}
+            ? t(
+                'Barras: diferença na classificação em cada GP, no último Q que os dois disputaram.',
+                'Bars: qualifying gap at each GP, in the last Q session both took part in.',
+              )
+            : t(
+                'Barras: quantas posições o melhor carro de cada equipe largou à frente, por GP.',
+                'Bars: how many places ahead each team’s best car started, per GP.',
+              )}
         </p>
       </Card>
 
       <Card
-        title="Rodada a rodada"
+        title={t('Rodada a rodada', 'Round by round')}
         span={12}
         aside={
           <>
-            <span className="muted">cor de quem ficou na frente</span>
+            <span className="muted">{t('cor de quem ficou na frente', 'colour of whoever finished ahead')}</span>
             <button type="button" className="h2h-tbl" aria-expanded={table} onClick={onTable}>
-              {table ? 'Esconder tabela' : 'Ver tabela'}
+              {table ? t('Esconder tabela', 'Hide table') : t('Ver tabela', 'Show table')}
             </button>
           </>
         }
@@ -654,29 +676,29 @@ function Detail(props: DetailProps) {
         <div className="h2h-legend">
           <span>
             <i className="who a" />
-            <b>{A}</b> na frente
+            <b>{A}</b> {t('na frente', 'ahead')}
           </span>
           <span>
             <i className="who b" />
-            <b>{B}</b> na frente
+            <b>{B}</b> {t('na frente', 'ahead')}
           </span>
-          {props.kind === 'drivers' && <span>× = o outro abandonou</span>}
-          <span>{rows.length} GPs em comum</span>
+          {props.kind === 'drivers' && <span>{t('× = o outro abandonou', '× = the other one retired')}</span>}
+          <span>{t(`${rows.length} GPs em comum`, `${rows.length} GPs in common`)}</span>
         </div>
         {table && <RoundsTable {...props} raceSession={raceSession} />}
       </Card>
 
-      <Card title="Ritmo de corrida" span={6} aside="diferença por volta, s">
+      <Card title={t('Ritmo de corrida', 'Race pace')} span={6} aside={t('diferença por volta, s', 'gap per lap, s')}>
         <Diverging
           data={rows.map((x) => ({ round: x.round, name: short(x.eventName), v: x.pace }))}
           A={A}
           B={B}
           cap={1.5}
-          label="Ritmo"
+          label={t('Ritmo', 'Pace')}
           tip={tip}
         />
       </Card>
-      <Card title="Pontos na temporada" span={6} aside="acumulado nos GPs juntos">
+      <Card title={t('Pontos na temporada', 'Season points')} span={6} aside={t('acumulado nos GPs juntos', 'cumulative over shared GPs')}>
         <PointsChart rows={rows.map((x) => ({ round: x.round, name: short(x.eventName), a: x.ptsA, b: x.ptsB }))} A={A} B={B} tip={tip} />
       </Card>
       {tip.node}
@@ -690,7 +712,7 @@ function DeltaTile(p: { label: string; v: number | null; n: number; A: string; B
       <div className="h2h-delta">
         <div className="l">{p.label}</div>
         <div className="v">–</div>
-        <div className="s">sem dados suficientes</div>
+        <div className="s">{t('sem dados suficientes', 'not enough data')}</div>
       </div>
     )
   const w: Side = p.v < 0 ? 'a' : 'b'
@@ -718,17 +740,17 @@ function Strip(props: DetailProps & { tip: Tip }) {
       if (k === 'q')
         return x.qa && x.qb ? (
           <>
-            <Row l={A} v={`${x.qa.pos ?? '–'}º`} />
-            <Row l={B} v={`${x.qb.pos ?? '–'}º`} />
-            {x.qgap && <Row l={`Diferença (${x.qgap.seg})`} v={`${fmt(Math.abs(x.qgap.gap))} s`} />}
+            <Row l={A} v={`${ord(x.qa.pos ?? '–')}`} />
+            <Row l={B} v={`${ord(x.qb.pos ?? '–')}`} />
+            {x.qgap && <Row l={`${t('Diferença', 'Gap')} (${x.qgap.seg})`} v={`${fmt(Math.abs(x.qgap.gap))} s`} />}
           </>
         ) : (
-          <Row l="sem classificação" v="" />
+          <Row l={t('sem classificação', 'no qualifying')} v="" />
         )
       return (
         <>
-          <Row l={A} v={x.dnfA ? 'abandonou' : `${x.ra.pos}º`} />
-          <Row l={B} v={x.dnfB ? 'abandonou' : `${x.rb.pos}º`} />
+          <Row l={A} v={x.dnfA ? t('abandonou', 'retired') : ord(x.ra.pos)} />
+          <Row l={B} v={x.dnfB ? t('abandonou', 'retired') : ord(x.rb.pos)} />
         </>
       )
     }
@@ -736,14 +758,14 @@ function Strip(props: DetailProps & { tip: Tip }) {
     const key = k === 'q' ? 'bestQ' : 'bestR'
     return (
       <>
-        <Row l={A} v={`${x.ta[key] ?? '–'}º`} />
-        <Row l={B} v={`${x.tb[key] ?? '–'}º`} />
+        <Row l={A} v={`${ord(x.ta[key] ?? '–')}`} />
+        <Row l={B} v={`${ord(x.tb[key] ?? '–')}`} />
       </>
     )
   }
   const loserDnf = (i: number) => props.kind === 'drivers' && (props.duel.rows[i].r === 'a' ? props.duel.rows[i].dnfB : props.duel.rows[i].dnfA)
-  const qLabel = props.kind === 'drivers' ? 'Classificação' : 'Melhor no grid'
-  const rLabel = props.kind === 'drivers' ? 'Corrida' : 'Melhor na chegada'
+  const qLabel = props.kind === 'drivers' ? t('Classificação', 'Qualifying') : t('Melhor no grid', 'Best on the grid')
+  const rLabel = props.kind === 'drivers' ? t('Corrida', 'Race') : t('Melhor na chegada', 'Best at the finish')
   const cell = (i: number, k: 'q' | 'r') => {
     const x = rows[i]
     const w = x[k]
@@ -758,16 +780,16 @@ function Strip(props: DetailProps & { tip: Tip }) {
   }
   return (
     <div className="h2h-strip-wrap">
-      <div className="h2h-strip" style={{ '--n': rows.length } as CSSProperties} role="img" aria-label={`Rodada a rodada: ${A} contra ${B}`}>
+      <div className="h2h-strip" style={{ '--n': rows.length } as CSSProperties} role="img" aria-label={t(`Rodada a rodada: ${A} contra ${B}`, `Round by round: ${A} vs ${B}`)}>
         <span />
         {rows.map((x) => (
           <span key={x.round} className="rn">
             {x.round}
           </span>
         ))}
-        <span className="rl">{props.kind === 'drivers' ? 'Classif.' : 'Grid'}</span>
+        <span className="rl">{props.kind === 'drivers' ? t('Classif.', 'Quali') : 'Grid'}</span>
         {rows.map((_, i) => cell(i, 'q'))}
-        <span className="rl">Corrida</span>
+        <span className="rl">{t('Corrida', 'Race')}</span>
         {rows.map((_, i) => cell(i, 'r'))}
       </div>
     </div>
@@ -777,7 +799,7 @@ function Strip(props: DetailProps & { tip: Tip }) {
 function RoundsTable(props: DetailProps) {
   const link = (round: number) => {
     const path = props.raceSession(round)
-    return path ? <a href={routeHref({ view: 'session', path })}>Corrida →</a> : null
+    return path ? <a href={routeHref({ view: 'session', path })}>{t('Corrida', 'Race')} →</a> : null
   }
   const signed = (v: number | null, unit = ' s', d = 3) => (v == null ? '–' : `${v < 0 ? '−' : '+'}${fmt(Math.abs(v), d)}${unit}`)
   return (
@@ -786,10 +808,10 @@ function RoundsTable(props: DetailProps) {
         <thead>
           <tr>
             <th>GP</th>
-            <th>{props.kind === 'drivers' ? 'Classificação' : 'Melhor no grid'}</th>
-            <th>{props.kind === 'drivers' ? 'Corrida' : 'Melhor na chegada'}</th>
-            <th>Ritmo</th>
-            <th>Pontos</th>
+            <th>{props.kind === 'drivers' ? t('Classificação', 'Qualifying') : t('Melhor no grid', 'Best on the grid')}</th>
+            <th>{props.kind === 'drivers' ? t('Corrida', 'Race') : t('Melhor na chegada', 'Best at the finish')}</th>
+            <th>{t('Ritmo', 'Pace')}</th>
+            <th>{t('Pontos', 'Points')}</th>
             <th />
           </tr>
         </thead>
@@ -801,11 +823,11 @@ function RoundsTable(props: DetailProps) {
                     R{x.round} · {short(x.eventName)}
                   </td>
                   <td className={x.q === 'a' ? 'w' : undefined}>
-                    {x.qa && x.qb ? `${x.qa.pos ?? '–'}º × ${x.qb.pos ?? '–'}º` : '–'}
+                    {x.qa && x.qb ? `${ord(x.qa.pos ?? '–')} × ${ord(x.qb.pos ?? '–')}` : '–'}
                     {x.qgap && <span className="muted"> ({signed(x.qgap.gap)} {x.qgap.seg})</span>}
                   </td>
                   <td className={x.r === 'a' ? 'w' : undefined}>
-                    {x.dnfA ? 'Aband.' : `${x.ra.pos}º`} × {x.dnfB ? 'Aband.' : `${x.rb.pos}º`}
+                    {x.dnfA ? t('Aband.', 'DNF') : ord(x.ra.pos)} × {x.dnfB ? t('Aband.', 'DNF') : ord(x.rb.pos)}
                   </td>
                   <td>{signed(x.pace)}</td>
                   <td>
@@ -820,10 +842,10 @@ function RoundsTable(props: DetailProps) {
                     R{x.round} · {short(x.eventName)}
                   </td>
                   <td className={x.q === 'a' ? 'w' : undefined}>
-                    {x.ta.bestQ ?? '–'}º × {x.tb.bestQ ?? '–'}º
+                    {ord(x.ta.bestQ ?? '–')} × {ord(x.tb.bestQ ?? '–')}
                   </td>
                   <td className={x.r === 'a' ? 'w' : undefined}>
-                    {x.ta.bestR ?? '–'}º × {x.tb.bestR ?? '–'}º
+                    {ord(x.ta.bestR ?? '–')} × {ord(x.tb.bestR ?? '–')}
                   </td>
                   <td>{signed(x.pace)}</td>
                   <td>
@@ -904,7 +926,7 @@ function Diverging({
   tip,
   integer = false,
   unit = 's',
-  word = 'mais rápido',
+  word = t('mais rápido', 'faster'),
 }: {
   data: { round: number; name: string; v: number | null; note?: string }[]
   A: string
@@ -921,7 +943,7 @@ function Diverging({
   if (!vals.length)
     return (
       <div ref={ref} className="h2h-chart">
-        <p className="note">Sem dados suficientes.</p>
+        <p className="note">{t('Sem dados suficientes.', 'Not enough data.')}</p>
       </div>
     )
   const H = 224
@@ -937,7 +959,7 @@ function Diverging({
   const dec = integer ? 0 : step >= 0.5 ? 1 : 2
   return (
     <div ref={ref} className="h2h-chart" onMouseLeave={tip.hide}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${label}: ${A} contra ${B}, por GP`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={t(`${label}: ${A} contra ${B}, por GP`, `${label}: ${A} vs ${B}, per GP`)}>
         <g className="grid">
           {ticks.map((v) => (
             <line key={v} x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
@@ -1002,7 +1024,7 @@ function Diverging({
                     e,
                     `R${x.round} · ${x.name}`,
                     x.v == null ? (
-                      <Row l="sem dado" v="" />
+                      <Row l={t('sem dado', 'no data')} v="" />
                     ) : (
                       <Row l={`${label}${x.note ? ` (${x.note})` : ''}`} v={`${x.v < 0 ? A : B} ${fmt(Math.abs(x.v), integer ? 0 : 3)} ${unit}`} />
                     ),
@@ -1032,7 +1054,7 @@ function PointsChart({ rows, A, B, tip }: { rows: { round: number; name: string;
   if (!n)
     return (
       <div ref={ref} className="h2h-chart">
-        <p className="note">Sem dados suficientes.</p>
+        <p className="note">{t('Sem dados suficientes.', 'Not enough data.')}</p>
       </div>
     )
   const max = Math.max(10, sa, sb)
@@ -1057,7 +1079,7 @@ function PointsChart({ rows, A, B, tip }: { rows: { round: number; name: string;
     const p = pts[i]
     tip.show(
       e,
-      `Após R${p.round} · ${p.name}`,
+      t(`Após R${p.round} · ${p.name}`, `After R${p.round} · ${p.name}`),
       <>
         <Row l={A} v={fmt(p.ca, 0)} />
         <Row l={B} v={fmt(p.cb, 0)} />
@@ -1073,7 +1095,7 @@ function PointsChart({ rows, A, B, tip }: { rows: { round: number; name: string;
         tip.hide()
       }}
     >
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Pontos acumulados: ${A} ${fmt(sa, 0)}, ${B} ${fmt(sb, 0)}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={t(`Pontos acumulados: ${A} ${fmt(sa, 0)}, ${B} ${fmt(sb, 0)}`, `Cumulative points: ${A} ${fmt(sa, 0)}, ${B} ${fmt(sb, 0)}`)}>
         <g className="grid">
           {ticks.map((v) => (
             <line key={v} x1={L} x2={W - R} y1={y(v)} y2={y(v)} />

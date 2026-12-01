@@ -4,6 +4,7 @@ import { formatPoints, loadCalendar, loadStandings } from '../lib/data'
 import { useAsync } from '../lib/route'
 import { daysUntil, lineColors, raceStart, spreadLabels, titleRace, type TitleRace } from '../lib/standings'
 import type { Calendar, ConstructorStanding, DataIndex, DriverStanding, Standings } from '../types/data'
+import { locale, t } from '../lib/i18n'
 
 const CHART_DRIVERS = 6
 
@@ -14,9 +15,9 @@ export default function StandingsView({ year, index }: { year: number; index: Da
     [year, hasSeason],
   )
 
-  if (!hasSeason) return <p className="notice">Temporada {year} não exportada.</p>
+  if (!hasSeason) return <p className="notice">{t(`Temporada ${year} não exportada.`, `Season ${year} not exported.`)}</p>
   if (error) return <p className="notice error">{error}</p>
-  if (!data) return <p className="notice">Carregando…</p>
+  if (!data) return <p className="notice">{t('Carregando…', 'Loading…')}</p>
 
   const [standings, calendar] = data
   const title = titleRace(standings, calendar)
@@ -34,7 +35,7 @@ export default function StandingsView({ year, index }: { year: number; index: Da
         <WinnersCard s={standings} c={calendar} t={title} />
       </div>
       <p className="foot">
-        Dados: Jolpica-F1 · gerado em {new Date(standings.generatedAt).toLocaleString('pt-BR')}
+        {t('Dados', 'Data')}: Jolpica-F1 · {t('gerado em', 'generated on')} {new Date(standings.generatedAt).toLocaleString(locale())}
       </p>
     </section>
   )
@@ -42,36 +43,46 @@ export default function StandingsView({ year, index }: { year: number; index: Da
 
 // ---------- Destaque ----------
 
-function Hero({ s, c, t }: { s: Standings; c: Calendar; t: TitleRace }) {
+function Hero({ s, c, t: race }: { s: Standings; c: Calendar; t: TitleRace }) {
   const [p1, p2] = s.drivers
   const [c1, c2] = s.constructors
-  const next = t.remaining[0]
+  const next = race.remaining[0]
   const nextStart = next ? raceStart(next) : null
-  const races = t.remaining.length
+  const races = race.remaining.length
   const [now] = useState(() => new Date())
   return (
     <div className="hero">
       <div className="hero-title">
         <span className="kicker">
-          <span className="muted">Temporada {s.year} · </span>
-          {t.finished ? 'classificação final' : `após a rodada ${s.afterRound} de ${c.rounds.length}`}
+          <span className="muted">
+            {t('Temporada', 'Season')} {s.year} ·{' '}
+          </span>
+          {race.finished
+            ? t('classificação final', 'final standings')
+            : t(`após a rodada ${s.afterRound} de ${c.rounds.length}`, `after round ${s.afterRound} of ${c.rounds.length}`)}
         </span>
-        <h1>{p1 ? `${p1.familyName} ${t.driverDecided ? 'é campeão' : 'lidera'}` : `Campeonato ${s.year}`}</h1>
+        <h1>
+          {p1
+            ? `${p1.familyName} ${race.driverDecided ? t('é campeão', 'is champion') : t('lidera', 'leads')}`
+            : t(`Campeonato ${s.year}`, `${s.year} championship`)}
+        </h1>
         {p1 && p2 && (
           <p>
-            {t.finished ? (
+            {race.finished ? (
               <>
-                Título com <strong>{formatPoints(t.driverLead)} pts</strong> de vantagem sobre {p2.familyName}.
+                {t('Título com', 'Title won by')} <strong>{formatPoints(race.driverLead)} pts</strong>{' '}
+                {t('de vantagem sobre', 'over')} {p2.familyName}.
               </>
-            ) : t.driverDecided ? (
+            ) : race.driverDecided ? (
               <>
-                Decidido matematicamente: <strong>{formatPoints(t.driverLead)} pts</strong> de vantagem e só{' '}
-                <strong>{t.maxDriver}</strong> em jogo {races === 1 ? 'na última corrida' : `nas ${races} corridas restantes`}.
+                {t('Decidido matematicamente:', 'Mathematically decided:')} <strong>{formatPoints(race.driverLead)} pts</strong>{' '}
+                {t('de vantagem e só', 'ahead with only')} <strong>{race.maxDriver}</strong> {t('em jogo', 'left to play for')}{' '}
+                {races === 1 ? t('na última corrida', 'in the final race') : t(`nas ${races} corridas restantes`, `in the ${races} remaining races`)}.
               </>
             ) : (
               <>
-                <strong>{formatPoints(t.driverLead)} pts</strong> à frente de {p2.familyName}, com <strong>{t.maxDriver}</strong> ainda
-                em jogo.
+                <strong>{formatPoints(race.driverLead)} pts</strong> {t('à frente de', 'ahead of')} {p2.familyName},{' '}
+                {t('com', 'with')} <strong>{race.maxDriver}</strong> {t('ainda em jogo.', 'still to play for.')}
               </>
             )}
           </p>
@@ -80,21 +91,21 @@ function Hero({ s, c, t }: { s: Standings; c: Calendar; t: TitleRace }) {
       <div className="hero-stats">
         {c1 && (
           <div className="stat">
-            <span className="stat-label">Construtores</span>
+            <span className="stat-label">{t('Construtores', 'Constructors')}</span>
             <span className="stat-value">{c1.team}</span>
             <span className="stat-sub">
-              {t.teamDecided && <span className="champ-badge">Campeã</span>}
-              {c2 ? `+${formatPoints(t.teamLead)} sobre ${c2.team}` : ''}
+              {race.teamDecided && <span className="champ-badge">{t('Campeã', 'Champions')}</span>}
+              {c2 ? `+${formatPoints(race.teamLead)} ${t('sobre', 'over')} ${c2.team}` : ''}
             </span>
           </div>
         )}
         {next && (
           <div className="stat">
-            <span className="stat-label">Próxima corrida</span>
+            <span className="stat-label">{t('Próxima corrida', 'Next race')}</span>
             <span className="stat-value">{next.locality}</span>
             <span className="stat-sub">
               {nextStart
-                ? `${nextStart.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${daysUntil(nextStart, now)}`
+                ? `${nextStart.toLocaleString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${daysUntil(nextStart, now)}`
                 : next.eventName}
             </span>
           </div>
@@ -129,11 +140,13 @@ function PodiumCard({ d, rank, leader }: { d: DriverStanding; rank: number; lead
       </div>
       <div className="podium-mini">
         <div>
-          <b>{d.wins}</b>vitórias
+          <b>{d.wins}</b>
+          {t('vitórias', 'wins')}
         </div>
         {d.podiums != null && (
           <div>
-            <b>{d.podiums}</b>pódios
+            <b>{d.podiums}</b>
+            {t('pódios', 'podiums')}
           </div>
         )}
         {d.poles != null && (
@@ -150,11 +163,14 @@ function PodiumCard({ d, rank, leader }: { d: DriverStanding; rank: number; lead
 
 function Form({ form }: { form: (number | null)[] }) {
   return (
-    <span className="form" aria-label={`Últimas corridas: ${form.map((p) => (p == null ? 'abandono' : `P${p}`)).join(', ')}`}>
+    <span
+      className="form"
+      aria-label={`${t('Últimas corridas', 'Last races')}: ${form.map((p) => (p == null ? t('abandono', 'retired') : `P${p}`)).join(', ')}`}
+    >
       {form.map((p, i) =>
         p == null ? (
           <i key={i} className="out">
-            AB
+            {t('AB', 'R')}
           </i>
         ) : (
           <i key={i} className={p === 1 ? 'win' : p <= 3 ? 'podium' : undefined}>
@@ -170,19 +186,19 @@ function DriversCard({ s }: { s: Standings }) {
   const leader = s.drivers[0]?.points || 1
   const hasStats = s.drivers.some((d) => d.form)
   return (
-    <Card title="Pilotos" span={8} aside={hasStats ? 'forma = últimas 5 corridas' : undefined}>
+    <Card title={t('Pilotos', 'Drivers')} span={8} aside={hasStats ? t('forma = últimas 5 corridas', 'form = last 5 races') : undefined}>
       <div className="table-wrap">
         <table className="compact standings-table">
           <thead>
             <tr>
               <th className="num">Pos</th>
-              <th>Piloto</th>
-              <th className="col-team">Equipe</th>
-              {hasStats && <th className="col-form">Forma</th>}
-              <th className="num">V</th>
-              {hasStats && <th className="num col-podiums">Pód</th>}
+              <th>{t('Piloto', 'Driver')}</th>
+              <th className="col-team">{t('Equipe', 'Team')}</th>
+              {hasStats && <th className="col-form">{t('Forma', 'Form')}</th>}
+              <th className="num">{t('V', 'W')}</th>
+              {hasStats && <th className="num col-podiums">{t('Pód', 'Pod')}</th>}
               <th className="num">Pts</th>
-              <th className="num">Dif.</th>
+              <th className="num">{t('Dif.', 'Gap')}</th>
             </tr>
           </thead>
           <tbody>
@@ -198,7 +214,7 @@ function DriversCard({ s }: { s: Standings }) {
                     </span>
                   </span>
                 </td>
-                <td className="muted col-team" title={d.teams.length > 1 ? `Na temporada: ${d.teams.join(', ')}` : undefined}>
+                <td className="muted col-team" title={d.teams.length > 1 ? `${t('Na temporada', 'This season')}: ${d.teams.join(', ')}` : undefined}>
                   {d.teams[d.teams.length - 1]}
                   {d.teams.length > 1 && '*'}
                 </td>
@@ -233,7 +249,7 @@ function ConstructorsCard({ s }: { s: Standings }) {
   const leader = s.constructors[0]?.points || 1
   const split = s.constructors.some((c) => c.drivers)
   return (
-    <Card title="Construtores" span={4} aside={split ? 'pontos por piloto' : undefined}>
+    <Card title={t('Construtores', 'Constructors')} span={4} aside={split ? t('pontos por piloto', 'points per driver') : undefined}>
       <ol className="constructors">
         {s.constructors.map((c) => (
           <ConstructorRow key={c.constructorId} c={c} leader={leader} />
@@ -251,7 +267,7 @@ function ConstructorRow({ c, leader }: { c: ConstructorStanding; leader: number 
       <div className="constructor-row">
         <b>{c.position ?? '—'}</b>
         <span className="constructor-name">{c.team}</span>
-        {c.wins > 0 && <span className="muted">{c.wins} V</span>}
+        {c.wins > 0 && <span className="muted">{c.wins} {t('V', 'W')}</span>}
         <span className="points">{formatPoints(c.points)}</span>
       </div>
       <div className="split-bar" style={{ width: `${Math.max(2, (c.points / leader) * 100)}%` }}>
@@ -290,7 +306,7 @@ function EvolutionCard({ s, total }: { s: Standings; total: number }) {
 
   return (
     <Card
-      title="Evolução do campeonato"
+      title={t('Evolução do campeonato', 'Championship progression')}
       span={8}
       aside={
         <span className="chips">
@@ -303,7 +319,7 @@ function EvolutionCard({ s, total }: { s: Standings; total: number }) {
         </span>
       }
     >
-      <svg viewBox={`0 0 ${W} ${H}`} className="evolution" role="img" aria-label="Pontos acumulados dos seis primeiros, rodada a rodada">
+      <svg viewBox={`0 0 ${W} ${H}`} className="evolution" role="img" aria-label={t('Pontos acumulados dos seis primeiros, rodada a rodada', 'Cumulative points of the top six, round by round')}>
         {Array.from({ length: Math.floor(maxY / step) + 1 }, (_, i) => i * step).map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="grid" />
@@ -316,7 +332,7 @@ function EvolutionCard({ s, total }: { s: Standings; total: number }) {
           <g>
             <rect x={X(lastRound)} y={T} width={X(total) - X(lastRound)} height={H - T - B} className="future" />
             <text x={X(total) - 4} y={T + 14} textAnchor="end" className="axis">
-              a disputar
+              {t('a disputar', 'still to race')}
             </text>
           </g>
         )}
@@ -355,11 +371,11 @@ function EvolutionCard({ s, total }: { s: Standings; total: number }) {
 
 // ---------- Vencedores ----------
 
-function WinnersCard({ s, c, t }: { s: Standings; c: Calendar; t: TitleRace }) {
+function WinnersCard({ s, c, t: race }: { s: Standings; c: Calendar; t: TitleRace }) {
   if (!s.winners) return null
-  const next = t.remaining[0]
+  const next = race.remaining[0]
   return (
-    <Card title="Vencedores" span={4} aside={`${c.rounds.length} rodadas`}>
+    <Card title={t('Vencedores', 'Winners')} span={4} aside={t(`${c.rounds.length} rodadas`, `${c.rounds.length} rounds`)}>
       <ol className="winners">
         {c.rounds.map((r) => {
           const w = s.winners!.find((x) => x.round === r.round)

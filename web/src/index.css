@@ -2961,6 +2961,59 @@ pre.code {
   }
 }
 
+/* ---------- Barra superior: idioma ---------- */
+
+.lang-switch {
+  flex: none;
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.lang-switch button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-width: 34px;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  background: none;
+  cursor: pointer;
+}
+
+.lang-switch button:hover {
+  color: var(--text);
+}
+
+.lang-switch button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(225, 6, 0, 0.55);
+}
+
+.lang-switch button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* no celular, só o outro idioma: um toque troca */
+@media (max-width: 640px) {
+  .lang-switch button {
+    min-width: 30px;
+    padding: 0 6px;
+  }
+
+  .lang-switch button[aria-pressed='true'] {
+    display: none;
+  }
+}
+
 /* Mini setores */
 .ms {
   display: grid;

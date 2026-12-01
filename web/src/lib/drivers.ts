@@ -1,15 +1,16 @@
 // Tela Pilotos: ordenações, busca e números derivados da carreira (data/{ano}/drivers.json).
 import type { DriverCareer } from '../types/data'
+import { t } from './i18n'
 
 export type DriverSort = 'championship' | 'titles' | 'wins' | 'starts' | 'youngest' | 'name'
 
 export const DRIVER_SORTS: { id: DriverSort; label: string }[] = [
-  { id: 'championship', label: 'Campeonato' },
-  { id: 'titles', label: 'Títulos' },
-  { id: 'wins', label: 'Vitórias' },
-  { id: 'starts', label: 'Experiência' },
-  { id: 'youngest', label: 'Mais novos' },
-  { id: 'name', label: 'Nome' },
+  { id: 'championship', get label() { return t('Campeonato', 'Championship') } },
+  { id: 'titles', get label() { return t('Títulos', 'Titles') } },
+  { id: 'wins', get label() { return t('Vitórias', 'Wins') } },
+  { id: 'starts', get label() { return t('Experiência', 'Experience') } },
+  { id: 'youngest', get label() { return t('Mais novos', 'Youngest') } },
+  { id: 'name', get label() { return t('Nome', 'Name') } },
 ]
 
 const COMPARE: Record<DriverSort, (a: DriverCareer, b: DriverCareer) => number> = {

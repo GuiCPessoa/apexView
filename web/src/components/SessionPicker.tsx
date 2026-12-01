@@ -3,6 +3,7 @@ import { loadCalendar } from '../lib/data'
 import { routeHref, useAsync } from '../lib/route'
 import { SESSION_LABEL } from '../lib/session'
 import type { DataIndex, SessionIndexEntry } from '../types/data'
+import { t } from '../lib/i18n'
 
 const SESSION_ORDER = ['FP1', 'SQ', 'FP2', 'FP3', 'S', 'Q', 'R']
 
@@ -57,7 +58,7 @@ export default function SessionPicker({ index, current }: Props) {
     <div className="session-picker">
       <div className="picker-row">
         <label>
-          <span>Ano</span>
+          <span>{t('Ano', 'Year')}</span>
           <select value={current.year} onChange={(e) => onYear(Number(e.target.value))}>
             {years.map((y) => (
               <option key={y} value={y}>
@@ -67,18 +68,18 @@ export default function SessionPicker({ index, current }: Props) {
           </select>
         </label>
         <label className="grow">
-          <span>Corrida</span>
+          <span>{t('Corrida', 'Race')}</span>
           <select value={current.round} onChange={(e) => onRound(Number(e.target.value))}>
             {rounds.map((r) => (
               <option key={r.round} value={r.round} disabled={!exportedRounds.has(r.round)}>
                 R{r.round} · {r.name}
-                {exportedRounds.has(r.round) ? '' : ' (sem dados)'}
+                {exportedRounds.has(r.round) ? '' : t(' (sem dados)', ' (no data)')}
               </option>
             ))}
           </select>
         </label>
       </div>
-      <div className="session-pills" role="group" aria-label="Sessão">
+      <div className="session-pills" role="group" aria-label={t('Sessão', 'Session')}>
         {weekend.map((s) => (
           <button
             key={s.path}

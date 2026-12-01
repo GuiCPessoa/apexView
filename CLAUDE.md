@@ -1,3 +1,4 @@
+import { locale, ord, t } from './lib/i18n'
 # F1 Interactive Race Visualization
 
 Projeto pessoal e **gratuito** de visualização de corridas, treinos e classificações de Fórmula 1: telemetria, mapa da pista, standings de pilotos e equipes e, opcionalmente, dados ao vivo.
@@ -22,6 +23,7 @@ Leia `INICIO.md` para o guia completo (arquitetura, setup, roadmap e riscos).
 - Todo `meta.json` traz ano, GP, tipo de sessão, data de geração e versão do FastF1.
 - Telemetria é pesada: exportar por piloto, com downsampling (~4–10 Hz) e compressão.
 - Mudou o formato dos dados? Atualize `docs/data-format.md` e os tipos em `web/src/types/`.
+- O site tem português e inglês: todo texto novo da interface vai em par, `t('Texto', 'Text')` de `web/src/lib/i18n.ts` (posição: `ord(n)`; datas e números: `locale()`). Textos do Guia em inglês: `web/src/guide/topics.en.tsx` e `wheel.en.ts`.
 
 ## Comandos
 - Pipeline: `cd pipeline && source .venv/bin/activate` (Windows: `.venv\Scripts\activate`), depois `python export_session.py 2024 Monza R` (sessão, exige login F1 TV) ou `python export_standings.py 2026` (calendário e classificação) ou `python export_drivers.py 2026` (carreira dos pilotos, para a tela Pilotos) ou `python export_circuits.py 2026` (traçado geográfico dos circuitos, para o globo do Calendário; rodar quando o calendário mudar) ou `python export_season.py 2024 2025 2026` (temporadas inteiras, só corridas). Imagens da tela H2H: `python prepare_images.py 2026 --drivers PASTA --teams PASTA` (fotos dos pilotos e logotipos das equipes, fornecidos à mão)

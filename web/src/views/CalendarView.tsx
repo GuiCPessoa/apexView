@@ -14,23 +14,16 @@ import { loadCalendar, loadCircuits, loadOutlines, loadStandings } from '../lib/
 import { routeHref, useAsync } from '../lib/route'
 import type { SeasonMapRound } from '../components/SeasonMap'
 import type { Calendar, CalendarRound, DataIndex, Outlines, RoundResult, SessionCode } from '../types/data'
+import { locale, t } from '../lib/i18n'
+import { SESSION_LABEL } from '../lib/session'
 
 // MapLibre só é baixado nesta tela
 const SeasonMap = lazy(() => import('../components/SeasonMap'))
 
-const SESSION_LABELS: Record<string, string> = {
-  FP1: 'Treino 1',
-  FP2: 'Treino 2',
-  FP3: 'Treino 3',
-  SQ: 'Quali sprint',
-  S: 'Sprint',
-  Q: 'Classificação',
-  R: 'Corrida',
-}
-const sessionLabel = (code: SessionCode) => SESSION_LABELS[code] ?? code
+const sessionLabel = (code: SessionCode) => SESSION_LABEL[code] ?? code
 const shortName = (name: string) => name.replace(/ Grand Prix$/, '')
-const dateTime = (d: Date) => d.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-const time = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const dateTime = (d: Date) => d.toLocaleString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const time = (d: Date) => d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
 type Filter = 'all' | 'done' | 'future'
 
@@ -129,9 +122,9 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
     return () => rail.removeEventListener('wheel', onWheel)
   }, [data])
 
-  if (!hasSeason) return <p className="notice">Temporada {year} não exportada.</p>
+  if (!hasSeason) return <p className="notice">{t(`Temporada ${year} não exportada.`, `Season ${year} not exported.`)}</p>
   if (error) return <p className="notice error">{error}</p>
-  if (!data) return <p className="notice">Carregando…</p>
+  if (!data) return <p className="notice">{t('Carregando…', 'Loading…')}</p>
 
   const [calendar, standings, outlines, circuits] = data
   const results = new Map((standings?.rounds ?? []).map((r) => [r.round, r]))
@@ -171,11 +164,22 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
         <div className="cal-stage-top" ref={topRef}>
           <div className="hero-title">
             <span className="kicker">
-              <span className="muted">Temporada {year} · </span>
-              {rounds.length} rodadas · {rounds.filter((r) => r.sprint).length} com sprint
+              <span className="muted">
+                {t('Temporada', 'Season')} {year} ·{' '}
+              </span>
+              {t(
+                `${rounds.length} rodadas · ${rounds.filter((r) => r.sprint).length} com sprint`,
+                `${rounds.length} rounds · ${rounds.filter((r) => r.sprint).length} with a sprint`,
+              )}
             </span>
-            <h1>{left === 0 ? 'Temporada encerrada' : left === 1 ? 'Falta 1 corrida' : `Faltam ${left} corridas`}</h1>
-            <p>Horários no seu fuso ({tz}).</p>
+            <h1>
+              {left === 0
+                ? t('Temporada encerrada', 'Season over')
+                : left === 1
+                  ? t('Falta 1 corrida', '1 race to go')
+                  : t(`Faltam ${left} corridas`, `${left} races to go`)}
+            </h1>
+            <p>{t(`Horários no seu fuso (${tz}).`, `Times in your time zone (${tz}).`)}</p>
           </div>
           <div className="cal-tools">
             <div className="cal-tools-row">
@@ -185,15 +189,15 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
                     <circle cx="12" cy="12" r="9" />
                     <path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
                   </svg>
-                  Ver a temporada
+                  {t('Ver a temporada', 'Show the season')}
                 </button>
               )}
-              <div className="seg" role="group" aria-label="Filtrar rodadas">
+              <div className="seg" role="group" aria-label={t('Filtrar rodadas', 'Filter rounds')}>
                 {(
                   [
-                    ['all', 'Todas'],
-                    ['done', 'Disputadas'],
-                    ['future', 'A disputar'],
+                    ['all', t('Todas', 'All')],
+                    ['done', t('Disputadas', 'Completed')],
+                    ['future', t('A disputar', 'Upcoming')],
                   ] as const
                 ).map(([value, label]) => (
                   <button key={value} className={filter === value ? 'active' : undefined} onClick={() => setFilter(value)}>
@@ -205,14 +209,15 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
             <div className="cal-legend" aria-hidden="true">
               <span>
                 <i className="lg-done" />
-                cor da equipe vencedora
+                {t('cor da equipe vencedora', 'winning team colour')}
               </span>
               <span>
                 <i className="lg-next" />
-                próxima
+                {t('próxima', 'next')}
               </span>
               <span>
-                <i className="lg-future" />a disputar
+                <i className="lg-future" />
+                {t('a disputar', 'upcoming')}
               </span>
             </div>
           </div>
@@ -220,12 +225,12 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
 
         <div className="cal-stage-bottom" ref={bottomRef}>
           <div className="cal-nav">
-            <button type="button" aria-label="Rodada anterior" disabled={selected != null && !visible.some((n) => n < ref)} onClick={() => step(-1)}>
+            <button type="button" aria-label={t('Rodada anterior', 'Previous round')} disabled={selected != null && !visible.some((n) => n < ref)} onClick={() => step(-1)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M15 5l-7 7 7 7" />
               </svg>
             </button>
-            <button type="button" aria-label="Próxima rodada" disabled={selected != null && !visible.some((n) => n > ref)} onClick={() => step(1)}>
+            <button type="button" aria-label={t('Próxima rodada', 'Next round')} disabled={selected != null && !visible.some((n) => n > ref)} onClick={() => step(1)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 5l7 7-7 7" />
               </svg>
@@ -238,7 +243,7 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
               )}
             </span>
           </div>
-          <ol className="round-rail" ref={railRef} aria-label="Rodadas da temporada">
+          <ol className="round-rail" ref={railRef} aria-label={t('Rodadas da temporada', 'Season rounds')}>
             {shown.map((r) => (
               <RoundCard
                 key={r.round}
@@ -252,7 +257,7 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
                 sessions={index.sessions.filter((s) => s.year === year && s.round === r.round)}
               />
             ))}
-            {shown.length === 0 && <li className="rail-empty muted">Nenhuma rodada neste filtro.</li>}
+            {shown.length === 0 && <li className="rail-empty muted">{t('Nenhuma rodada neste filtro.', 'No rounds match this filter.')}</li>}
           </ol>
         </div>
       </div>
@@ -260,18 +265,18 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
       <div className="calendar-body">
         <div className="hero-stats cal-stats">
           <div className="stat">
-            <span className="stat-label">Temporada</span>
+            <span className="stat-label">{t('Temporada', 'Season')}</span>
             <span className="stat-value">
               {doneCount}/{rounds.length}
             </span>
             <span className="season-progress" aria-hidden="true">
               <span style={{ width: `${(doneCount / Math.max(1, rounds.length)) * 100}%` }} />
             </span>
-            <span className="stat-sub">corridas disputadas</span>
+            <span className="stat-sub">{t('corridas disputadas', 'races completed')}</span>
           </div>
           {next && (
             <div className="stat">
-              <span className="stat-label">Próxima sessão</span>
+              <span className="stat-label">{t('Próxima sessão', 'Next session')}</span>
               <span className="stat-value">{sessionLabel(next.session.code)}</span>
               <span className="stat-sub">
                 {next.round.locality} · {dateTime(sessionDate(next.session.start)!)}
@@ -286,11 +291,12 @@ export default function CalendarView({ year, index }: { year: number; index: Dat
         </div>
 
         <p className="foot">
-          Dados: Jolpica-F1 · gerado em {new Date(calendar.generatedAt).toLocaleString('pt-BR')} · Traçados:{' '}
+          {t('Dados', 'Data')}: Jolpica-F1 · {t('gerado em', 'generated on')} {new Date(calendar.generatedAt).toLocaleString(locale())} ·{' '}
+          {t('Traçados', 'Layouts')}:{' '}
           <a href="https://github.com/bacinger/f1-circuits" target="_blank" rel="noreferrer">
             f1-circuits
           </a>{' '}
-          (MIT) · Mapa:{' '}
+          (MIT) · {t('Mapa', 'Map')}:{' '}
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
             OpenFreeMap
           </a>
@@ -321,8 +327,8 @@ function Timeline({
   if (!scale) return null
   const today = scale.pct(now.getTime())
   return (
-    <Card title="Linha do tempo" span={12} aside="cor = equipe do vencedor">
-      <div className="timeline-strip" role="list" aria-label="Corridas da temporada">
+    <Card title={t('Linha do tempo', 'Timeline')} span={12} aside={t('cor = equipe do vencedor', 'colour = winner’s team')}>
+      <div className="timeline-strip" role="list" aria-label={t('Corridas da temporada', 'Season races')}>
         <span className="ts-line" />
         <span className="ts-done" style={{ width: `${today}%` }} />
         {scale.months.map((m) => (
@@ -335,7 +341,7 @@ function Timeline({
         ))}
         {today > 0 && today < 100 && (
           <span className="ts-today" style={{ left: `${today}%` }}>
-            <span>hoje</span>
+            <span>{t('hoje', 'today')}</span>
           </span>
         )}
         {rounds.map((r, i) => {
@@ -377,22 +383,26 @@ function NextRoundCard({
   return (
     <section className="card span-12 next-round-card">
       <div>
-        <span className="badge accent">Próxima · R{round.round}</span> {round.sprint && <span className="badge sprint">Sprint</span>}
+        <span className="badge accent">
+          {t('Próxima', 'Next')} · R{round.round}
+        </span>{' '}{round.sprint && <span className="badge sprint">Sprint</span>}
         <h2 className="next-round-name">{round.eventName}</h2>
         <p className="muted">
           {round.circuitName} · {round.locality}, {round.country}
         </p>
         {target && left && (
           <>
-            <p className="muted countdown-label">{sessionLabel(target.code)} começa em</p>
+            <p className="muted countdown-label">
+              {t(`${sessionLabel(target.code)} começa em`, `${sessionLabel(target.code)} starts in`)}
+            </p>
             <div className="countdown">
               <div>
                 <b>{left.days}</b>
-                <small>dias</small>
+                <small>{t('dias', 'days')}</small>
               </div>
               <div>
                 <b>{left.hours}</b>
-                <small>horas</small>
+                <small>{t('horas', 'hours')}</small>
               </div>
               <div>
                 <b>{left.minutes}</b>
@@ -404,8 +414,8 @@ function NextRoundCard({
       </div>
       <div>
         <header className="card-head">
-          <h2>Programação</h2>
-          <div className="card-aside">horários em {tz}</div>
+          <h2>{t('Programação', 'Schedule')}</h2>
+          <div className="card-aside">{t(`horários em ${tz}`, `times in ${tz}`)}</div>
         </header>
         <div className="weekend-days">
           {sessionsByDay(round.sessions).map((d) => (
@@ -416,7 +426,7 @@ function NextRoundCard({
                 return (
                   <div key={s.code} className={`weekend-session ${s.code === 'R' ? 'race' : ''} ${s === target ? 'upcoming' : ''}`}>
                     <span>{sessionLabel(s.code)}</span>
-                    <time dateTime={s.start ?? undefined}>{start ? time(start) : 'A definir'}</time>
+                    <time dateTime={s.start ?? undefined}>{start ? time(start) : t('A definir', 'TBC')}</time>
                   </div>
                 )
               })}
@@ -461,7 +471,7 @@ function RoundCard({
       data-round={r.round}
       tabIndex={0}
       aria-current={selected ? 'true' : undefined}
-      aria-label={`${shortName(r.eventName)}: ver no mapa`}
+      aria-label={t(`${shortName(r.eventName)}: ver no mapa`, `${shortName(r.eventName)}: show on the map`)}
       onClick={(e: MouseEvent) => {
         // os links seguem para a sessão, como antes
         if (!(e.target as HTMLElement).closest('a')) onSelect(r.round)
@@ -477,7 +487,7 @@ function RoundCard({
         <span className="rc-num">R{r.round}</span>
         <span>{weekendRange(r)}</span>
         {r.sprint && <span className="badge sprint">Sprint</span>}
-        {isNext && <span className="badge accent">Próxima</span>}
+        {isNext && <span className="badge accent">{t('Próxima', 'Next')}</span>}
       </div>
       {outline ? (
         <svg className="rc-track" viewBox={`${-size * 0.04} ${-size * 0.04} ${size * 1.08} ${size * 1.08}`} aria-hidden="true">
@@ -495,7 +505,7 @@ function RoundCard({
       <div className="rc-foot">
         {done && result && result.podium.length > 0 ? (
           <>
-            <div className="rc-podium" aria-label="Pódio">
+            <div className="rc-podium" aria-label={t('Pódio', 'Podium')}>
               {result.podium.map((p, i) => (
                 <span key={p.driver}>
                   <i style={{ background: p.teamColor ?? 'var(--muted)' }} />
@@ -519,10 +529,10 @@ function RoundCard({
           </>
         ) : race ? (
           <p className="rc-when">
-            Corrida <b>{dateTime(race)}</b>
+            {t('Corrida', 'Race')} <b>{dateTime(race)}</b>
           </p>
         ) : (
-          <p className="rc-when muted">Data a definir</p>
+          <p className="rc-when muted">{t('Data a definir', 'Date TBC')}</p>
         )}
       </div>
     </li>

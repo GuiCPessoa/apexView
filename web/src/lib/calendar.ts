@@ -1,4 +1,5 @@
 import type { CalendarRound, CalendarSession } from '../types/data'
+import { locale, t } from './i18n'
 
 const RACE_LENGTH_MS = 2 * 3600_000 // a rodada conta como disputada ~2 h depois da largada
 
@@ -30,13 +31,13 @@ export function nextSession(rounds: CalendarRound[], now: Date): { round: Calend
   return null
 }
 
-const month = (d: Date) => d.toLocaleString('pt-BR', { month: 'short' }).replace('.', '')
+const month = (d: Date) => d.toLocaleString(locale(), { month: 'short' }).replace('.', '')
 const day = (d: Date) => String(d.getDate()).padStart(2, '0')
 
 /** Datas do fim de semana: "05–08 mar" ou "30 out – 01 nov". */
 export function weekendRange(r: CalendarRound): string {
   const dates = r.sessions.map((s) => sessionDate(s.start)).filter((d): d is Date => d != null)
-  if (!dates.length) return 'a definir'
+  if (!dates.length) return t('a definir', 'TBC')
   const a = dates[0]
   const b = dates[dates.length - 1]
   if (a.getMonth() === b.getMonth()) return a.getDate() === b.getDate() ? `${day(a)} ${month(a)}` : `${day(a)}–${day(b)} ${month(b)}`
@@ -48,7 +49,7 @@ export function sessionsByDay(sessions: CalendarSession[]): { day: string; sessi
   const out: { day: string; sessions: CalendarSession[] }[] = []
   for (const s of sessions) {
     const d = sessionDate(s.start)
-    const label = d ? d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }) : 'A definir'
+    const label = d ? d.toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: '2-digit' }) : t('A definir', 'TBC')
     const last = out[out.length - 1]
     if (last?.day === label) last.sessions.push(s)
     else out.push({ day: label, sessions: [s] })

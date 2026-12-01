@@ -1,4 +1,5 @@
 import type { DriverPositions, DriverResult, Lap, Track, TrackStatusChange, TrackStatusCode } from '../types/data'
+import { t as tr } from './i18n'
 
 // ---------- Projeção do mapa ----------
 
@@ -61,14 +62,14 @@ export function positionCoverage(positions: DriverPositions[]): number {
 // ---------- Bandeiras ----------
 
 export const TRACK_STATUS_LABEL: Record<TrackStatusCode | 'chequered', string> = {
-  green: 'Bandeira verde',
-  yellow: 'Bandeira amarela',
-  sc: 'Safety car',
-  red: 'Bandeira vermelha',
-  vsc: 'Safety car virtual',
-  vsc_ending: 'Fim do VSC',
-  unknown: 'Status desconhecido',
-  chequered: 'Bandeira quadriculada',
+  get green() { return tr('Bandeira verde', 'Green flag') },
+  get yellow() { return tr('Bandeira amarela', 'Yellow flag') },
+  get sc() { return tr('Safety car', 'Safety car') },
+  get red() { return tr('Bandeira vermelha', 'Red flag') },
+  get vsc() { return tr('Safety car virtual', 'Virtual safety car') },
+  get vsc_ending() { return tr('Fim do VSC', 'VSC ending') },
+  get unknown() { return tr('Status desconhecido', 'Unknown status') },
+  get chequered() { return tr('Bandeira quadriculada', 'Chequered flag') },
 }
 
 export function statusAt(changes: TrackStatusChange[], t: number): TrackStatusCode {
@@ -182,11 +183,11 @@ export function towerAt(model: RaceModel, t: number): TowerRow[] {
 
   return rows.map((r, i) => {
     let gap = ''
-    if (r.out) gap = 'Abandono'
-    else if (i === 0) gap = r.completed === 0 ? '' : 'Líder'
+    if (r.out) gap = tr('Abandono', 'Retired')
+    else if (i === 0) gap = r.completed === 0 ? '' : tr('Líder', 'Leader')
     else if (r.completed > 0) {
       const lapped = leaderLapsAt(model, r.lastEnd) - r.completed
-      gap = lapped >= 1 ? `+${lapped} V` : `+${(r.lastEnd - model.firstEnd[r.completed]).toFixed(1)}`
+      gap = lapped >= 1 ? `+${lapped} ${tr('V', 'L')}` : `+${(r.lastEnd - model.firstEnd[r.completed]).toFixed(1)}`
     }
     return {
       driver: r.d.result.driver,

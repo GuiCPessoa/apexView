@@ -4,6 +4,7 @@
 import type { LiveDominance, LiveDriver } from '../types/live'
 import { lighten } from './minisectors'
 import { similarColors } from './telemetry'
+import { windDirection } from './weather'
 
 /** Sigla da equipe na cor dela (no lugar dos logos, que são marcas registradas). */
 const TEAM_CODES: [RegExp, string][] = [
@@ -133,7 +134,7 @@ export function liveDriverColors(drivers: Pick<LiveDriver, 'driver' | 'team' | '
 /** Direção do vento em pontos cardeais (graus de onde vem, como o feed). */
 export function windLabel(degrees: number | null): string {
   if (degrees == null) return ''
-  return ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
+  return windDirection(degrees)
 }
 
 /** Diferença da torre ("+0.066", "+1 V"); vazio vira "—". */

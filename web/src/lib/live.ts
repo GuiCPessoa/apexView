@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LiveAccount, LiveCatalog, LiveSnapshot } from '../types/live'
+import { t } from './i18n'
 
 /** Endereço do backend local. Pode ser trocado com VITE_LIVE_URL no .env.local do web/. */
 export const LIVE_URL: string = import.meta.env.VITE_LIVE_URL ?? 'ws://127.0.0.1:8000/ws'
@@ -28,7 +29,7 @@ export function formatRemaining(seconds: number): string {
 export function formatExpiry(epochSec: number): string {
   const d = new Date(epochSec * 1000)
   const two = (n: number) => String(n).padStart(2, '0')
-  return `${two(d.getDate())}/${two(d.getMonth() + 1)} às ${two(d.getHours())}:${two(d.getMinutes())}`
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${t('às', 'at')} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
 /**
@@ -153,9 +154,9 @@ export function withSticky(snap: LiveSnapshot, last: StickyFields): LiveSnapshot
 export function formatLiveGap(text: string | null): string {
   if (!text) return ''
   const lap = /^LAP (\d+)$/i.exec(text)
-  if (lap) return `Volta ${lap[1]}`
+  if (lap) return `${t('Volta', 'Lap')} ${lap[1]}`
   const lapped = /^(\d+) LAPS?$|^(\d+) L$/i.exec(text)
-  if (lapped) return `+${lapped[1] ?? lapped[2]} V`
+  if (lapped) return `+${lapped[1] ?? lapped[2]} ${t('V', 'L')}`
   return text
 }
 

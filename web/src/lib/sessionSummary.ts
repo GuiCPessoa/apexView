@@ -2,6 +2,7 @@
 import type { DriverResult, Lap } from '../types/data'
 import { gapsByLap, pitStops } from './race'
 import { isValidLap } from './session'
+import { t } from './i18n'
 
 export const isClassified = (r: DriverResult) => /^\d+$/.test(r.classifiedPosition ?? '')
 
@@ -30,12 +31,12 @@ export function finishes(laps: Lap[], results: DriverResult[]): Map<string, Fini
   const total = lastLap(winner.driver)
   const winnerEnd = ends.get(winner.driver)?.get(total)
   for (const r of results) {
-    if (r.driver === winner.driver) out.set(r.driver, { label: 'Vencedor', seconds: 0 })
-    else if (!isClassified(r)) out.set(r.driver, { label: 'Abandono', seconds: null })
+    if (r.driver === winner.driver) out.set(r.driver, { label: t('Vencedor', 'Winner'), seconds: 0 })
+    else if (!isClassified(r)) out.set(r.driver, { label: t('Abandono', 'Retired'), seconds: null })
     else {
       const n = lastLap(r.driver)
       const end = ends.get(r.driver)?.get(total)
-      if (n < total) out.set(r.driver, { label: `+${total - n} V`, seconds: null })
+      if (n < total) out.set(r.driver, { label: `+${total - n} ${t('V', 'L')}`, seconds: null })
       else if (end != null && winnerEnd != null) {
         const s = Math.round((end - winnerEnd) * 1000) / 1000
         out.set(r.driver, { label: `+${s.toFixed(3)}`, seconds: s })

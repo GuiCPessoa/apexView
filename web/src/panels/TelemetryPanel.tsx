@@ -6,6 +6,7 @@ import { telemetryPair } from '../lib/focus'
 import { makeProjection } from '../lib/replay'
 import { compareLaps, fastestLap, similarColors, textOn } from '../lib/telemetry'
 import type { DriverResult, DriverTelemetry, Lap, SessionMeta, Track } from '../types/data'
+import { t } from '../lib/i18n'
 
 interface Props {
   path: string
@@ -108,12 +109,12 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
     }
   }
 
-  const title = compact ? 'Telemetria · melhores voltas' : 'Telemetria'
+  const title = compact ? t('Telemetria · melhores voltas', 'Telemetry · best laps') : t('Telemetria', 'Telemetry')
   const id = compact ? undefined : 'telemetry'
   if (available.length === 0) {
     return (
       <Card title={title} span={span} area={area} id={id} className={compact ? 'tele-compact' : undefined} help="telemetria">
-        <p className="muted">Esta sessão não tem telemetria exportada.</p>
+        <p className="muted">{t('Esta sessão não tem telemetria exportada.', 'This session has no exported telemetry.')}</p>
       </Card>
     )
   }
@@ -126,7 +127,8 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
       d && (
         <span className="tele-tag">
           <i style={{ background: color }} />
-          {d} V{info?.lap ?? '?'} <span className="mono">{formatLapTime(info?.lapTime ?? null)}</span>
+          {d} {t('V', 'L')}
+          {info?.lap ?? '?'} <span className="mono">{formatLapTime(info?.lapTime ?? null)}</span>
         </span>
       )
     return (
@@ -147,7 +149,7 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
                 document.getElementById('telemetry')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }}
             >
-              completa ↓
+              {t('completa ↓', 'full ↓')}
             </a>
           </>
         }
@@ -163,7 +165,7 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
             compact
           />
         ) : (
-          !error && <p className="muted loading">{missing.length ? `Sem telemetria de ${missing.join(' e ')}.` : 'Carregando telemetria…'}</p>
+          !error && <p className="muted loading">{missing.length ? t(`Sem telemetria de ${missing.join(' e ')}.`, `No telemetry for ${missing.join(' and ')}.`) : t('Carregando telemetria…', 'Loading telemetry…')}</p>
         )}
       </Card>
     )
@@ -176,7 +178,11 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
       area={area}
       id={id}
       help="telemetria"
-      aside={<span className="muted">{driverB ? 'clique em dois pilotos para comparar' : 'só um piloto · escolha B para comparar'}</span>}
+      aside={
+        <span className="muted">
+          {driverB ? t('clique em dois pilotos para comparar', 'click two drivers to compare') : t('só um piloto · escolha B para comparar', 'one driver only · pick B to compare')}
+        </span>
+      }
     >
       {error && <p className="notice error">{error}</p>}
       <div className="lap-pickers">
@@ -191,7 +197,7 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
           results={results}
           available={available}
         />
-        <button className="icon-btn swap" onClick={swap} disabled={!driverB} aria-label="Trocar A e B" title="Trocar A e B">
+        <button className="icon-btn swap" onClick={swap} disabled={!driverB} aria-label={t('Trocar A e B', 'Swap A and B')} title={t('Trocar A e B', 'Swap A and B')}>
           ⇄
         </button>
         <LapPicker
@@ -204,14 +210,14 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
           laps={laps}
           results={results}
           available={available}
-          noneLabel="Nenhum · só o piloto A"
+          noneLabel={t('Nenhum · só o piloto A', 'None · driver A only')}
         />
       </div>
 
       {!comparison && !error && (missing.length > 0 ? (
         <p className="muted">Sem telemetria para a volta escolhida de {missing.join(' e ')}.</p>
       ) : (
-        <p className="muted loading">Carregando telemetria…</p>
+        <p className="muted loading">{t('Carregando telemetria…', 'Loading telemetry…')}</p>
       ))}
 
       {comparison && lapA && (
@@ -222,11 +228,11 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
                 <thead>
                   <tr>
                     <th></th>
-                    <th className="num">Volta</th>
+                    <th className="num">{t('Volta', 'Lap')}</th>
                     <th className="num">S1</th>
                     <th className="num">S2</th>
                     <th className="num">S3</th>
-                    <th className="num">V. máx</th>
+                    <th className="num">{t('V. máx', 'Top speed')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -239,7 +245,10 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
                         <span className="driver">
                           <span className="team-bar" style={{ background: row.color }} />
                           <strong>{row.driver}</strong>
-                          <span className="muted">V{row.n}</span>
+                          <span className="muted">
+                            {t('V', 'L')}
+                            {row.n}
+                          </span>
                         </span>
                       </td>
                       <td className="num mono">{formatLapTime(row.lap.lapTime)}</td>
@@ -280,21 +289,24 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
                   </span>
                 )}
                 <span>
-                  <i style={{ background: colorA }} /> {Math.round(at.a.speed[i!])} km/h · {at.a.gear[i!]}ª ·{' '}
-                  {Math.round(at.a.throttle[i!])}%{at.a.brake[i!] ? ' · freio' : ''}
+                  <i style={{ background: colorA }} /> {Math.round(at.a.speed[i!])} km/h · {at.a.gear[i!]}{t('ª', '')} ·{' '}
+                  {Math.round(at.a.throttle[i!])}%{at.a.brake[i!] ? t(' · freio', ' · brake') : ''}
                   {at.a.drs[i!] ? ' · DRS' : ''}
                 </span>
                 {at.b && (
                   <span>
-                    <i style={{ background: colorB }} /> {Math.round(at.b.speed[i!])} km/h · {at.b.gear[i!]}ª ·{' '}
-                    {Math.round(at.b.throttle[i!])}%{at.b.brake[i!] ? ' · freio' : ''}
+                    <i style={{ background: colorB }} /> {Math.round(at.b.speed[i!])} km/h · {at.b.gear[i!]}{t('ª', '')} ·{' '}
+                    {Math.round(at.b.throttle[i!])}%{at.b.brake[i!] ? t(' · freio', ' · brake') : ''}
                     {at.b.drs[i!] ? ' · DRS' : ''}
                   </span>
                 )}
               </>
             ) : (
               <span className="muted">
-                Passe o mouse nos gráficos para ver os valores. Arraste para dar zoom; duplo clique volta ao normal.
+                {t(
+                  'Passe o mouse nos gráficos para ver os valores. Arraste para dar zoom; duplo clique volta ao normal.',
+                  'Hover the charts to see the values. Drag to zoom; double-click to reset.',
+                )}
               </span>
             )}
           </div>
@@ -308,8 +320,11 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
           />
           <p className="foot">
             {driverB
-              ? 'Voltas alinhadas por distância a cada 5 m, com a volta de B ajustada ao comprimento da de A. A diferença é o tempo acumulado de B menos o de A no mesmo ponto da pista e termina na diferença dos tempos de volta. Dados do carro a ~4 Hz.'
-              : 'Canais da volta por distância, a cada 5 m. Dados do carro a ~4 Hz.'}
+              ? t(
+                  'Voltas alinhadas por distância a cada 5 m, com a volta de B ajustada ao comprimento da de A. A diferença é o tempo acumulado de B menos o de A no mesmo ponto da pista e termina na diferença dos tempos de volta. Dados do carro a ~4 Hz.',
+                  'Laps aligned by distance every 5 m, with B’s lap scaled to the length of A’s. The delta is B’s cumulative time minus A’s at the same point on track and ends at the lap time difference. Car data at ~4 Hz.',
+                )
+              : t('Canais da volta por distância, a cada 5 m. Dados do carro a ~4 Hz.', 'Lap channels by distance, every 5 m. Car data at ~4 Hz.')}
           </p>
         </>
       )}
@@ -366,7 +381,7 @@ function LapPicker({
       <span className="picker-tag" style={{ background: color, color: textOn(color) }}>
         {tag}
       </span>
-      <select value={driver ?? ''} aria-label={`Piloto ${tag}`} onChange={(e) => onDriver(e.target.value)}>
+      <select value={driver ?? ''} aria-label={`${t('Piloto', 'Driver')} ${tag}`} onChange={(e) => onDriver(e.target.value)}>
         {noneLabel && <option value="">{noneLabel}</option>}
         {drivers.map((r) => (
           <option key={r.driver} value={r.driver}>
@@ -376,17 +391,18 @@ function LapPicker({
       </select>
       <select
         value={lap ?? ''}
-        aria-label={`Volta ${tag}`}
+        aria-label={`${t('Volta', 'Lap')} ${tag}`}
         onChange={(e) => onLap(Number(e.target.value))}
         disabled={!driver}
         hidden={!driver}
       >
         {driverLaps.map((l) => (
           <option key={l.lap} value={l.lap!}>
-            V{l.lap} · {formatLapTime(l.lapTime)} · {COMPOUND_LETTER[l.compound ?? ''] ?? '?'}
-            {l.lap === best?.lap ? ' · mais rápida' : ''}
-            {l.deleted ? ' · anulada' : ''}
-            {l.pitIn || l.pitOut ? ' · box' : ''}
+            {t('V', 'L')}
+            {l.lap} · {formatLapTime(l.lapTime)} · {COMPOUND_LETTER[l.compound ?? ''] ?? '?'}
+            {l.lap === best?.lap ? t(' · mais rápida', ' · fastest') : ''}
+            {l.deleted ? t(' · anulada', ' · deleted') : ''}
+            {l.pitIn || l.pitOut ? t(' · box', ' · pit') : ''}
           </option>
         ))}
       </select>
@@ -408,7 +424,7 @@ function MiniMap({ track, distance }: { track: Track; distance: number | null })
   }
   const [sx, sy] = proj.project(track.outline[0][0], track.outline[0][1])
   return (
-    <svg viewBox={proj.viewBox} className="mini-map" role="img" aria-label="Posição na pista">
+    <svg viewBox={proj.viewBox} className="mini-map" role="img" aria-label={t('Posição na pista', 'Position on track')}>
       <polygon points={points} fill="none" className="track-outer" strokeWidth={proj.size * 0.025} />
       <circle cx={sx} cy={sy} r={proj.size * 0.015} className="mini-start" />
       {marker && <circle cx={marker[0]} cy={marker[1]} r={proj.size * 0.03} className="mini-marker" />}

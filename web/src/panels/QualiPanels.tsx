@@ -9,6 +9,7 @@ import { evolutionPoints, qualifyingSegments, rankingByBestLap, sessionBestSecto
 import type { DriverResult, Lap, SessionMeta } from '../types/data'
 import type { FocusProps } from './RacePanels'
 import { TyreBadge } from './ResultsPanels'
+import { t } from '../lib/i18n'
 
 interface Props {
   meta: SessionMeta
@@ -32,17 +33,17 @@ export function SectorsTable({ results, laps, focus, onToggle }: Omit<Props, 'me
           <thead>
             <tr>
               <th className="num">Pos</th>
-              <th>Piloto</th>
-              <th className="num">Melhor volta</th>
-              <th className="num hide-sm">Dif.</th>
+              <th>{t('Piloto', 'Driver')}</th>
+              <th className="num">{t('Melhor volta', 'Best lap')}</th>
+              <th className="num hide-sm">{t('Dif.', 'Gap')}</th>
               <th className="num">S1</th>
               <th className="num">S2</th>
               <th className="num">S3</th>
-              <th className="num">Volta ideal</th>
-              <th className="num hide-sm" title="Melhor volta menos a volta ideal">
-                A ganhar
+              <th className="num">{t('Volta ideal', 'Ideal lap')}</th>
+              <th className="num hide-sm" title={t('Melhor volta menos a volta ideal', 'Best lap minus ideal lap')}>
+                {t('A ganhar', 'To gain')}
               </th>
-              <th className="num hide-sm">Vel. máx</th>
+              <th className="num hide-sm">{t('Vel. máx', 'Top speed')}</th>
             </tr>
           </thead>
           <tbody>
@@ -61,7 +62,8 @@ export function SectorsTable({ results, laps, focus, onToggle }: Omit<Props, 'me
                       <strong>{row.driver}</strong>
                       {row.best && (
                         <span className="muted lap-meta">
-                          V{row.best.lap} <TyreBadge compound={row.best.compound} />
+                          {t('V', 'L')}
+                          {row.best.lap} <TyreBadge compound={row.best.compound} />
                         </span>
                       )}
                     </span>
@@ -85,9 +87,11 @@ export function SectorsTable({ results, laps, focus, onToggle }: Omit<Props, 'me
         </table>
       </div>
       <p className="foot">
-        Setores e volta ideal usam o melhor tempo de cada setor do piloto, mesmo que em voltas diferentes. Em roxo, o
-        melhor da sessão. Velocidade no speed trap (km/h).
-        {deleted > 0 && ` ${deleted} volta(s) anulada(s) ficaram de fora.`}
+        {t(
+          'Setores e volta ideal usam o melhor tempo de cada setor do piloto, mesmo que em voltas diferentes. Em roxo, o melhor da sessão. Velocidade no speed trap (km/h).',
+          'Sectors and the ideal lap use each driver’s best time in every sector, even if on different laps. Purple marks the session best. Speed at the speed trap (km/h).',
+        )}
+        {deleted > 0 && t(` ${deleted} volta(s) anulada(s) ficaram de fora.`, ` ${deleted} deleted lap(s) left out.`)}
       </p>
     </>
   )
@@ -146,7 +150,7 @@ export function EvolutionChart({ meta, results, laps, focus }: Props & { focus: 
   const prefix = meta.session === 'SQ' ? 'SQ' : 'Q'
   const options = useCallback(
     (): Omit<uPlot.Options, 'width' | 'height'> => {
-      const t = chartTheme()
+      const theme = chartTheme()
       return {
         legend: { show: false },
         focus: { alpha: 0.25 },
@@ -154,21 +158,21 @@ export function EvolutionChart({ meta, results, laps, focus }: Props & { focus: 
         scales: { x: { time: false } },
         axes: [
           {
-            stroke: t.axis,
-            grid: { stroke: t.grid, width: 1 },
-            ticks: { stroke: t.grid },
+            stroke: theme.axis,
+            grid: { stroke: theme.grid, width: 1 },
+            ticks: { stroke: theme.grid },
             values: (_u, vals) => vals.map((v) => `${Math.round(v)} min`),
           },
           {
-            stroke: t.axis,
-            grid: { stroke: t.grid, width: 1 },
-            ticks: { stroke: t.grid },
+            stroke: theme.axis,
+            grid: { stroke: theme.grid, width: 1 },
+            ticks: { stroke: theme.grid },
             size: 64,
             values: (_u, vals) => vals.map((v) => formatLapTime(v).replace(/\d$/, '')),
           },
         ],
         series: [
-          { label: 'Tempo' },
+          { label: t('Tempo', 'Time') },
           ...drivers.map((d) => ({
             label: d.driver,
             stroke: d.color,
@@ -180,11 +184,11 @@ export function EvolutionChart({ meta, results, laps, focus }: Props & { focus: 
               size: focus.includes(d.driver) ? 9 : 7,
               width: 2,
               stroke: d.color,
-              fill: d.dashed ? t.surface : d.color,
+              fill: d.dashed ? theme.surface : d.color,
             },
           })),
         ],
-        plugins: segments.length ? [segmentsPlugin(segments, prefix, origin, t.axis)] : [],
+        plugins: segments.length ? [segmentsPlugin(segments, prefix, origin, theme.axis)] : [],
         hooks: {
           setSeries: [(_u, idx) => setHover((h) => ({ ...h, series: idx ?? null }))],
           setCursor: [
@@ -212,7 +216,7 @@ export function EvolutionChart({ meta, results, laps, focus }: Props & { focus: 
   const point = focused && hover.idx != null ? points[hover.idx] : null
   const shown = point && point.driver === focused?.driver ? point : null
 
-  if (points.length === 0) return <p className="notice">Sem voltas válidas para mostrar.</p>
+  if (points.length === 0) return <p className="notice">{t('Sem voltas válidas para mostrar.', 'No valid laps to show.')}</p>
 
   return (
     <>
@@ -230,17 +234,17 @@ export function EvolutionChart({ meta, results, laps, focus }: Props & { focus: 
           </button>
         ))}
         <button className="chip ghost" onClick={() => setPicked(new Set(drivers.map((d) => d.driver)))}>
-          Todos
+          {t('Todos', 'All')}
         </button>
         <button className="chip ghost" onClick={() => setPicked(new Set())}>
-          Nenhum
+          {t('Nenhum', 'None')}
         </button>
       </div>
       <div className="readout">
         {shown && focused ? (
           <>
             <span>
-              <i style={{ background: focused.color }} /> <b>{focused.driver}</b> · volta {shown.lap}
+              <i style={{ background: focused.color }} /> <b>{focused.driver}</b> · {t('volta', 'lap')} {shown.lap}
             </span>
             <span>
               <b className="mono">{formatLapTime(shown.lapTime)}</b>
@@ -248,16 +252,18 @@ export function EvolutionChart({ meta, results, laps, focus }: Props & { focus: 
             <span>
               <TyreBadge compound={shown.compound} />
             </span>
-            <span className="muted">{Math.round((shown.time - origin) / 60)} min de sessão</span>
+            <span className="muted">{t(`${Math.round((shown.time - origin) / 60)} min de sessão`, `${Math.round((shown.time - origin) / 60)} min into the session`)}</span>
           </>
         ) : (
-          <span className="muted">Passe o mouse num ponto para ver a volta. Arraste para dar zoom.</span>
+          <span className="muted">{t('Passe o mouse num ponto para ver a volta. Arraste para dar zoom.', 'Hover a dot to see the lap. Drag to zoom.')}</span>
         )}
       </div>
       <UPlotChart options={options} data={data} height={340} />
       <p className="foot">
-        Cada ponto é uma volta válida até 107% da melhor volta da sessão (sem voltas de saída, entrada ou anuladas). O
-        2º piloto de cada equipe aparece com ponto vazado.
+        {t(
+          'Cada ponto é uma volta válida até 107% da melhor volta da sessão (sem voltas de saída, entrada ou anuladas). O 2º piloto de cada equipe aparece com ponto vazado.',
+          'Each dot is a valid lap within 107% of the session’s best lap (no out, in or deleted laps). Each team’s second driver is shown with a hollow dot.',
+        )}
       </p>
     </>
   )

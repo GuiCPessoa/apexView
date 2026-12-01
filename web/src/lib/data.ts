@@ -16,6 +16,7 @@ import type {
   TrackStatusChange,
   WeatherSample,
 } from '../types/data'
+import { locale, t } from './i18n'
 
 const BASE = `${import.meta.env.BASE_URL}data`
 
@@ -50,7 +51,7 @@ export const clearCache = () => cache.clear()
 function getJson<T>(path: string): Promise<T> {
   return cached(path, async () => {
     const res = await fetch(`${BASE}/${path}`)
-    if (!res.ok) throw new Error(`Falha ao carregar ${path} (HTTP ${res.status})`)
+    if (!res.ok) throw new Error(`${t('Falha ao carregar', 'Failed to load')} ${path} (HTTP ${res.status})`)
     return res.json() as Promise<T>
   })
 }
@@ -61,7 +62,7 @@ function getJson<T>(path: string): Promise<T> {
  */
 async function getJsonGz<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}/${path}`)
-  if (!res.ok) throw new Error(`Falha ao carregar ${path} (HTTP ${res.status})`)
+  if (!res.ok) throw new Error(`${t('Falha ao carregar', 'Failed to load')} ${path} (HTTP ${res.status})`)
   const bytes = new Uint8Array(await res.arrayBuffer())
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -154,15 +155,15 @@ export function formatGap(v: number | null): string {
 
 /** Pontos sem ".0" desnecessário: 25 -> "25", 0.5 -> "0,5" */
 export function formatPoints(points: number): string {
-  return points.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+  return points.toLocaleString(locale(), { maximumFractionDigits: 1 })
 }
 
 /** Data/hora de início no fuso do navegador. Aceita "YYYY-MM-DD" (sem horário). */
 export function formatSessionStart(start: string | null, withTime = true): string {
-  if (!start) return 'A definir'
+  if (!start) return t('A definir', 'TBC')
   const dateOnly = start.length === 10
   const date = new Date(dateOnly ? `${start}T12:00:00Z` : start)
-  const day = date.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })
+  const day = date.toLocaleDateString(locale(), { weekday: 'short', day: '2-digit', month: 'short' })
   if (dateOnly || !withTime) return day
-  return `${day} · ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+  return `${day} · ${date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`
 }

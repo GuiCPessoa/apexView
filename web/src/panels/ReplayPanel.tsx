@@ -30,6 +30,7 @@ import type {
 } from '../types/data'
 import { COMPOUND } from '../lib/tyres'
 import type { FocusProps } from './RacePanels'
+import { t as tr } from '../lib/i18n'
 
 const SPEEDS = [1, 4, 16]
 // O cartão de clima acompanha o replay em passos (as amostras são de 1 por minuto):
@@ -87,12 +88,12 @@ export default function ReplayPanel({ path, ...props }: Props) {
 
   if (error || !data) {
     return (
-      <Card title="Mapa e replay" span={props.grid ? undefined : 12} area={props.grid ? 'map' : undefined} id="replay">
+      <Card title={tr('Mapa e replay', 'Map and replay')} span={props.grid ? undefined : 12} area={props.grid ? 'map' : undefined} id="replay">
         {error ? (
           <p className="notice error">{error}</p>
         ) : (
           <p className="muted loading">
-            Carregando posições… {loaded}/{replay.drivers.length} pilotos
+            {tr('Carregando posições…', 'Loading positions…')} {loaded}/{replay.drivers.length} {tr('pilotos', 'drivers')}
           </p>
         )}
       </Card>
@@ -232,7 +233,7 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
   return (
     <>
       <Card
-        title={grid ? 'Replay' : 'Mapa e replay'}
+        title={grid ? 'Replay' : tr('Mapa e replay', 'Map and replay')}
         span={grid ? undefined : 8}
         area={grid ? 'map' : undefined}
         id="replay"
@@ -241,18 +242,20 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
           <>
             <span className={`flag flag-${status}`}>{TRACK_STATUS_LABEL[status]}</span>
             <span className="lap-count">
-              Volta <strong>{currentLap}</strong>/{model.totalLaps}
+              {tr('Volta', 'Lap')} <strong>{currentLap}</strong>/{model.totalLaps}
             </span>
           </>
         }
       >
         {coverage < 0.8 && (
           <p className="notice warn">
-            A fonte só tem a localização dos carros em {Math.round(coverage * 100)}% desta prova: em boa parte do replay os
-            carros não aparecem no mapa. A torre, as voltas e a telemetria não são afetadas.
+            {tr(
+              `A fonte só tem a localização dos carros em ${Math.round(coverage * 100)}% desta prova: em boa parte do replay os carros não aparecem no mapa. A torre, as voltas e a telemetria não são afetadas.`,
+              `The source only has car positions for ${Math.round(coverage * 100)}% of this session: for much of the replay the cars don’t appear on the map. The tower, laps and telemetry are not affected.`,
+            )}
           </p>
         )}
-        <svg viewBox={proj.viewBox} className="track-map" role="img" aria-label={`Traçado de ${meta.location}`}>
+        <svg viewBox={proj.viewBox} className="track-map" role="img" aria-label={tr(`Traçado de ${meta.location}`, `${meta.location} layout`)}>
           <TrackBase outline={outline} finishLine={finishLine} corners={corners} size={proj.size} />
           {cars.map(({ driver, pos }) => {
             const [x, y] = proj.project(pos[0], pos[1])
@@ -271,13 +274,13 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
         </svg>
 
         <div className="replay-controls">
-          <button className="icon-btn" onClick={() => jumpLap(-1)} aria-label="Volta anterior" title="Volta anterior">
+          <button className="icon-btn" onClick={() => jumpLap(-1)} aria-label={tr('Volta anterior', 'Previous lap')} title={tr('Volta anterior', 'Previous lap')}>
             ⏮
           </button>
-          <button className="icon-btn play" onClick={togglePlay} aria-label={playing ? 'Pausar' : 'Reproduzir'} title="Espaço">
+          <button className="icon-btn play" onClick={togglePlay} aria-label={playing ? tr('Pausar', 'Pause') : tr('Reproduzir', 'Play')} title={tr('Espaço', 'Space')}>
             {playing ? '❚❚' : '▶'}
           </button>
-          <button className="icon-btn" onClick={() => jumpLap(1)} aria-label="Próxima volta" title="Próxima volta">
+          <button className="icon-btn" onClick={() => jumpLap(1)} aria-label={tr('Próxima volta', 'Next lap')} title={tr('Próxima volta', 'Next lap')}>
             ⏭
           </button>
           <div className="timeline" style={{ ['--pct' as string]: `${pct}%` }}>
@@ -296,13 +299,13 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
               step={1}
               value={t}
               onChange={(e) => setT(Number(e.target.value))}
-              aria-label="Tempo de prova"
+              aria-label={tr('Tempo de prova', 'Session time')}
             />
           </div>
           <span className="clock">
             {formatClock(t - start)} <span className="muted">/ {formatClock(end - start)}</span>
           </span>
-          <div className="speeds" role="group" aria-label="Velocidade">
+          <div className="speeds" role="group" aria-label={tr('Velocidade', 'Speed')}>
             {SPEEDS.map((s) => (
               <button key={s} className={s === speed ? 'active' : undefined} onClick={() => setSpeed(s)}>
                 {s}×
@@ -311,31 +314,33 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
           </div>
         </div>
         <p className="foot">
-          Espaço reproduz ou pausa. Clique num carro para pôr o piloto em foco. Traçado da volta{' '}
-          {data.track.referenceLap.lap} de {data.track.referenceLap.driver}.
+          {tr(
+            `Espaço reproduz ou pausa. Clique num carro para pôr o piloto em foco. Traçado da volta ${data.track.referenceLap.lap} de ${data.track.referenceLap.driver}.`,
+            `Space plays or pauses. Click a car to focus on that driver. Layout from lap ${data.track.referenceLap.lap} by ${data.track.referenceLap.driver}.`,
+          )}
         </p>
       </Card>
 
       {!grid && (
-        <Card title="Torre" span={4} className="tower-card" aside={<span className="muted">acompanha o replay</span>}>
+        <Card title={tr('Torre', 'Tower')} span={4} className="tower-card" aside={<span className="muted">{tr('acompanha o replay', 'follows the replay')}</span>}>
           <Tower rows={tower} focus={focus} onToggle={onToggle} />
         </Card>
       )}
 
       {data.raceControl && (
         <Card
-          title="Direção de prova"
+          title={tr('Direção de prova', 'Race control')}
           help="bandeiras"
           span={grid ? undefined : 8}
           area={grid ? 'rc' : undefined}
           className="rc-card"
           aside={
-            <div className="seg" role="group" aria-label="Mensagens mostradas">
+            <div className="seg" role="group" aria-label={tr('Mensagens mostradas', 'Messages shown')}>
               <button className={feedSynced ? 'active' : undefined} onClick={() => setFeedSynced(true)}>
-                Até o replay
+                {tr('Até o replay', 'Up to the replay')}
               </button>
               <button className={feedSynced ? undefined : 'active'} onClick={() => setFeedSynced(false)}>
-                Prova inteira
+                {tr('Prova inteira', 'Whole session')}
               </button>
             </div>
           }
@@ -349,16 +354,21 @@ function Replay({ meta, results, laps, data, focus, onToggle, onLap, grid = fals
             onToggle={onToggle}
             teamColors={colors}
           />
-          <p className="foot">Clique numa mensagem para levar o replay até ela. Horários no relógio da prova (0:00 = largada).</p>
+          <p className="foot">
+            {tr(
+              'Clique numa mensagem para levar o replay até ela. Horários no relógio da prova (0:00 = largada).',
+              'Click a message to jump the replay to it. Times on the session clock (0:00 = start).',
+            )}
+          </p>
         </Card>
       )}
       {data.weather && (
         <Card
-          title={grid ? 'Clima na sessão' : 'Clima'}
+          title={grid ? tr('Clima na sessão', 'Session weather') : tr('Clima', 'Weather')}
           span={grid ? undefined : 4}
           area={grid ? 'wx' : undefined}
           className="weather-card"
-          aside={<span className="muted">acompanha o replay</span>}
+          aside={<span className="muted">{tr('acompanha o replay', 'follows the replay')}</span>}
         >
           <WeatherPanel samples={data.weather} now={weatherNow} formatX={raceClock} />
         </Card>
@@ -412,7 +422,7 @@ const sameRows = (a: TowerRow[], b: TowerRow[]) =>
 const Tower = memo(
   function Tower({ rows, focus, onToggle }: { rows: TowerRow[]; focus: string[]; onToggle: (d: string) => void }) {
     return (
-      <ol className="tower" aria-label="Posições">
+      <ol className="tower" aria-label={tr('Posições', 'Positions')}>
         {rows.map((row) => {
           const c = row.compound ? COMPOUND[row.compound] : null
           return (
@@ -426,7 +436,7 @@ const Tower = memo(
               <span className="t-driver">{row.driver}</span>
               {row.inPit && <span className="pit-tag">PIT</span>}
               {row.finished && !row.out && (
-                <span className="fin-tag" aria-label="Terminou">
+                <span className="fin-tag" aria-label={tr('Terminou', 'Finished')}>
                   🏁
                 </span>
               )}

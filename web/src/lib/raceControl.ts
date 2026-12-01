@@ -1,16 +1,17 @@
 import type { RaceControlMessage } from '../types/data'
+import { t } from './i18n'
 
 /** Tipo de mensagem para os filtros do feed da direção de prova. */
 export type RcKind = 'flag' | 'blue' | 'sc' | 'stewards' | 'track' | 'drs' | 'other'
 
 export const RC_KINDS: { kind: RcKind; label: string }[] = [
-  { kind: 'flag', label: 'Bandeiras' },
+  { kind: 'flag', get label() { return t('Bandeiras', 'Flags') } },
   { kind: 'sc', label: 'Safety car' },
-  { kind: 'stewards', label: 'Comissários' },
-  { kind: 'track', label: 'Limites de pista' },
+  { kind: 'stewards', get label() { return t('Comissários', 'Stewards') } },
+  { kind: 'track', get label() { return t('Limites de pista', 'Track limits') } },
   { kind: 'drs', label: 'DRS' },
-  { kind: 'blue', label: 'Bandeiras azuis' },
-  { kind: 'other', label: 'Outras' },
+  { kind: 'blue', get label() { return t('Bandeiras azuis', 'Blue flags') } },
+  { kind: 'other', get label() { return t('Outras', 'Other') } },
 ]
 
 /** Bandeiras azuis são muitas (metade do feed numa corrida) e ficam escondidas por padrão. */

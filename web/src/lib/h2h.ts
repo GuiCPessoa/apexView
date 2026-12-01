@@ -1,6 +1,7 @@
 // Tela H2H (head to head): confrontos entre companheiros de equipe, dois pilotos quaisquer ou
 // duas equipes, a partir de data/{ano}/h2h.json. Só contam os GPs que os dois lados disputaram.
 import type { ConstructorStanding, H2HFile, H2HQuali, H2HRace, H2HRound, Standings } from '../types/data'
+import { t } from './i18n'
 
 export type Side = 'a' | 'b'
 export type { H2HMode } from './route'
@@ -257,16 +258,16 @@ export function driverDuel(file: H2HFile, a: string, b: string, pts: Record<stri
   return {
     rows,
     stats: [
-      { key: 'Classificação', sub: 'quem largou na frente', a: count((x) => x.q === 'a'), b: count((x) => x.q === 'b') },
-      { key: 'Corrida', sub: 'quem terminou na frente', a: count((x) => x.r === 'a'), b: count((x) => x.r === 'b') },
-      { key: 'Pontos', sub: 'com sprints', a: sum((x) => x.ptsA), b: sum((x) => x.ptsB) },
-      { key: 'Vitórias', a: count((x) => x.ra.pos === 1 && finished(x.ra)), b: count((x) => x.rb.pos === 1 && finished(x.rb)) },
-      { key: 'Pódios', a: count((x) => (x.ra.pos ?? 99) <= 3 && finished(x.ra)), b: count((x) => (x.rb.pos ?? 99) <= 3 && finished(x.rb)) },
+      { key: t('Classificação', 'Qualifying'), sub: t('quem largou na frente', 'who started ahead'), a: count((x) => x.q === 'a'), b: count((x) => x.q === 'b') },
+      { key: t('Corrida', 'Race'), sub: t('quem terminou na frente', 'who finished ahead'), a: count((x) => x.r === 'a'), b: count((x) => x.r === 'b') },
+      { key: t('Pontos', 'Points'), sub: t('com sprints', 'incl. sprints'), a: sum((x) => x.ptsA), b: sum((x) => x.ptsB) },
+      { key: t('Vitórias', 'Wins'), a: count((x) => x.ra.pos === 1 && finished(x.ra)), b: count((x) => x.rb.pos === 1 && finished(x.rb)) },
+      { key: t('Pódios', 'Podiums'), a: count((x) => (x.ra.pos ?? 99) <= 3 && finished(x.ra)), b: count((x) => (x.rb.pos ?? 99) <= 3 && finished(x.rb)) },
       { key: 'Poles', a: count((x) => x.qa?.pos === 1), b: count((x) => x.qb?.pos === 1) },
-      { key: 'Posição média no grid', a: mean(grids('a')), b: mean(grids('b')), lower: true, format: 'dec1' },
-      { key: 'Chegada média', sub: 'sem abandonos', a: mean(finishes('a')), b: mean(finishes('b')), lower: true, format: 'dec1' },
-      { key: 'Posições ganhas', sub: 'média por corrida', a: mean(gained('a')), b: mean(gained('b')), format: 'signed1' },
-      { key: 'Abandonos', a: count((x) => x.dnfA), b: count((x) => x.dnfB), lower: true },
+      { key: t('Posição média no grid', 'Average grid position'), a: mean(grids('a')), b: mean(grids('b')), lower: true, format: 'dec1' },
+      { key: t('Chegada média', 'Average finish'), sub: t('sem abandonos', 'excl. retirements'), a: mean(finishes('a')), b: mean(finishes('b')), lower: true, format: 'dec1' },
+      { key: t('Posições ganhas', 'Positions gained'), sub: t('média por corrida', 'average per race'), a: mean(gained('a')), b: mean(gained('b')), format: 'signed1' },
+      { key: t('Abandonos', 'Retirements'), a: count((x) => x.dnfA), b: count((x) => x.dnfB), lower: true },
     ],
     qgap: median(gaps),
     qgapN: gaps.length,
@@ -360,21 +361,21 @@ export function teamDuel(file: H2HFile, A: string, B: string, pts: Record<string
   return {
     rows,
     stats: [
-      { key: 'Classificação', sub: 'melhor carro no grid', a: count((x) => x.q === 'a'), b: count((x) => x.q === 'b') },
-      { key: 'Corrida', sub: 'melhor carro na chegada', a: count((x) => x.r === 'a'), b: count((x) => x.r === 'b') },
-      { key: 'Pontos', sub: 'com sprints', a: sum((x) => x.ptsA), b: sum((x) => x.ptsB) },
-      { key: 'Vitórias', a: count((x) => x.ta.win), b: count((x) => x.tb.win) },
-      { key: 'Pódios', a: sum((x) => x.ta.podiums), b: sum((x) => x.tb.podiums) },
+      { key: t('Classificação', 'Qualifying'), sub: t('melhor carro no grid', 'best car on the grid'), a: count((x) => x.q === 'a'), b: count((x) => x.q === 'b') },
+      { key: t('Corrida', 'Race'), sub: t('melhor carro na chegada', 'best car at the finish'), a: count((x) => x.r === 'a'), b: count((x) => x.r === 'b') },
+      { key: t('Pontos', 'Points'), sub: t('com sprints', 'incl. sprints'), a: sum((x) => x.ptsA), b: sum((x) => x.ptsB) },
+      { key: t('Vitórias', 'Wins'), a: count((x) => x.ta.win), b: count((x) => x.tb.win) },
+      { key: t('Pódios', 'Podiums'), a: sum((x) => x.ta.podiums), b: sum((x) => x.tb.podiums) },
       { key: 'Poles', a: count((x) => x.ta.pole), b: count((x) => x.tb.pole) },
       {
-        key: 'Melhor posição média no grid',
+        key: t('Melhor posição média no grid', 'Best average grid position'),
         a: mean(rows.map((x) => x.ta.bestQ).filter((p): p is number => p != null)),
         b: mean(rows.map((x) => x.tb.bestQ).filter((p): p is number => p != null)),
         lower: true,
         format: 'dec1',
       },
-      { key: 'Os dois carros nos pontos', a: count((x) => x.ta.both), b: count((x) => x.tb.both) },
-      { key: 'Abandonos', a: sum((x) => x.ta.dnf), b: sum((x) => x.tb.dnf), lower: true },
+      { key: t('Os dois carros nos pontos', 'Both cars in the points'), a: count((x) => x.ta.both), b: count((x) => x.tb.both) },
+      { key: t('Abandonos', 'Retirements'), a: sum((x) => x.ta.dnf), b: sum((x) => x.tb.dnf), lower: true },
     ],
     grid: mean(grids),
     pace: median(paces),

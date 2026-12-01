@@ -1,6 +1,7 @@
 // Animações do Guia, desenhadas em SVG puro. Cada cena recebe o <svg> (viewBox 480×300) e devolve
 // `update(t)`, chamada a cada quadro com o tempo em segundos (0 até a duração do tema).
 // São ilustrações e simulações: os números servem para mostrar a ideia, não para medir uma corrida.
+import { locale, t as tr } from '../lib/i18n'
 
 export type Scene = (svg: SVGSVGElement) => (t: number) => void
 
@@ -24,6 +25,8 @@ const ease = (k: number) => {
   k = clamp(k)
   return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2
 }
+/** Número com as casas decimais fixas e a vírgula ou o ponto do idioma do site. */
+const num = (v: number, digits: number) => v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })
 const C = { text: '#ececf0', muted: '#8b8b97', line: '#2a2a33', accent: '#e10600', A: '#f97316', B: '#60a5fa', green: '#34d399', yellow: '#f5c84c' }
 const label = (parent: Element, x: number, y: number, s: string) =>
   txt(parent, x, y, s, { 'font-size': 9.5, 'font-weight': 700, fill: C.muted, 'letter-spacing': '.08em' })
@@ -61,7 +64,11 @@ const LV_QUALI_ORDER: [string, string][] = [
 ]
 
 const weekend: Scene = (svg) => {
-  const days: [string, string[], number][] = [['SEX', ['TL1', 'TL2'], 0], ['SÁB', ['TL3', 'CLASSIFICAÇÃO'], 3], ['DOM', ['CORRIDA'], 99]]
+  const days: [string, string[], number][] = [
+    [tr('SEX', 'FRI'), [tr('TL1', 'FP1'), tr('TL2', 'FP2')], 0],
+    [tr('SÁB', 'SAT'), [tr('TL3', 'FP3'), tr('CLASSIFICAÇÃO', 'QUALIFYING')], 3],
+    [tr('DOM', 'SUN'), [tr('CORRIDA', 'RACE')], 99],
+  ]
   const pills: { r: SVGRectElement; t: SVGTextElement; from: number }[] = []
   let x = 14
   for (const [d, ss, from] of days) {
@@ -97,13 +104,19 @@ const weekend: Scene = (svg) => {
       p.t.setAttribute('fill', on ? '#fff' : C.muted)
     }
     title.textContent =
-      t < 6 ? 'Classificação de Las Vegas 2026 · 22 carros' : t < 9.5 ? 'Q1 · 22 carros · 18 minutos' : t < 13 ? 'Q2 · 16 carros · 15 minutos' : 'Q3 · 10 carros · 12 minutos'
+      t < 6
+        ? tr('Classificação de Las Vegas 2026 · 22 carros', 'Las Vegas 2026 qualifying · 22 cars')
+        : t < 9.5
+          ? tr('Q1 · 22 carros · 18 minutos', 'Q1 · 22 cars · 18 minutes')
+          : t < 13
+            ? tr('Q2 · 16 carros · 15 minutos', 'Q2 · 16 cars · 15 minutes')
+            : tr('Q3 · 10 carros · 12 minutos', 'Q3 · 10 cars · 12 minutes')
     for (const r of rows) {
       r.bar.setAttribute('width', String((120 - r.i * 3.2) * ease((t - 4 - r.i * 0.05) / 1.5)))
       const outQ1 = t >= 6 && r.i >= 16
       const outQ2 = t >= 9.5 && r.i >= 10 && r.i < 16
       fade(r.g, t < 3 ? 0.35 : outQ1 || outQ2 ? 0.28 : 1)
-      r.tag.textContent = outQ1 ? 'FORA NO Q1' : outQ2 ? 'FORA NO Q2' : t >= 13 && r.i < 10 ? 'Q3' : ''
+      r.tag.textContent = outQ1 ? tr('FORA NO Q1', 'OUT IN Q1') : outQ2 ? tr('FORA NO Q2', 'OUT IN Q2') : t >= 13 && r.i < 10 ? 'Q3' : ''
       r.tag.setAttribute('fill', outQ1 || outQ2 ? '#f87171' : C.green)
     }
     pole.setAttribute('opacity', t >= 13.5 ? '1' : '0')
@@ -119,8 +132,8 @@ const tyres: Scene = (svg) => {
     el('line', { x1: 60, x2: 440, y1: Y(s), y2: Y(s), stroke: C.line }, svg)
     txt(svg, 52, Y(s) + 3.5, `+${s - 90} s`, { 'text-anchor': 'end', 'font-size': 9.5, fill: C.muted })
   }
-  txt(svg, 60, 50, 'tempo de volta · mais baixo é mais rápido', { 'font-size': 10.5, fill: C.muted })
-  for (const l of [1, 5, 10, 15, 20, 25]) txt(svg, X(l), 268, `V${l}`, { 'text-anchor': 'middle', 'font-size': 9.5, fill: C.muted })
+  txt(svg, 60, 50, tr('tempo de volta · mais baixo é mais rápido', 'lap time · lower is faster'), { 'font-size': 10.5, fill: C.muted })
+  for (const l of [1, 5, 10, 15, 20, 25]) txt(svg, X(l), 268, `${tr('V', 'L')}${l}`, { 'text-anchor': 'middle', 'font-size': 9.5, fill: C.muted })
   const models = [
     { k: 'S', color: '#e8002d', f: (l: number) => 90 + 0.16 * l + 0.012 * l * l, rate: 1 },
     { k: 'M', color: '#f5c400', f: (l: number) => 90.55 + 0.07 * l + 0.005 * l * l, rate: 0.55 },
@@ -136,7 +149,7 @@ const tyres: Scene = (svg) => {
   })
   const cross = el('g', { class: 'fade' }, svg)
   el('circle', { cx: X(6), cy: Y(models[2].f(6)), r: 7, fill: 'none', stroke: C.green, 'stroke-width': 2 }, cross)
-  txt(cross, X(6) + 10, Y(models[2].f(6)) + 24, 'aqui o duro já é mais rápido', { 'font-size': 10.5, 'font-weight': 700, fill: C.green })
+  txt(cross, X(6) + 10, Y(models[2].f(6)) + 24, tr('aqui o duro já é mais rápido', 'here the hard is already faster'), { 'font-size': 10.5, 'font-weight': 700, fill: C.green })
   return (t) => {
     const upto = 1 + 24 * clamp((t - 2.5) / 10)
     models.forEach((m, i) => {
@@ -227,29 +240,33 @@ const pitStop: Scene = (svg) => {
     place(gb, pos(b))
     const aAhead = a.lap + a.p > b.lap + b.p + 0.0001
     const [first, second] = aAhead ? [['A', C.A], ['B', C.B]] : [['B', C.B], ['A', C.A]]
-    l1.textContent = `1º  ${first[0]}`
+    l1.textContent = `${tr('1º', 'P1')}  ${first[0]}`
     l1.setAttribute('fill', first[1])
-    l2.textContent = `2º  ${second[0]}`
+    l2.textContent = `${tr('2º', 'P2')}  ${second[0]}`
     l2.setAttribute('fill', second[1])
     note.textContent = a.stopped
-      ? 'A parado: troca dos 4 pneus'
+      ? tr('A parado: troca dos 4 pneus', 'A stopped: all 4 tyres changed')
       : b.stopped
-        ? 'B parado: troca dos 4 pneus'
+        ? tr('B parado: troca dos 4 pneus', 'B stopped: all 4 tyres changed')
         : a.inPit
-          ? 'A no pit lane (80 km/h)'
+          ? tr('A no pit lane (80 km/h)', 'A in the pit lane (80 km/h)')
           : b.inPit
-            ? 'B no pit lane (80 km/h)'
+            ? tr('B no pit lane (80 km/h)', 'B in the pit lane (80 km/h)')
             : t > 6.5 && t < 11
-              ? 'A, de pneu novo, tira a diferença'
+              ? tr('A, de pneu novo, tira a diferença', 'A, on fresh tyres, closes the gap')
               : t > 15
-                ? 'A passou sem ultrapassar na pista'
+                ? tr('A passou sem ultrapassar na pista', 'A got ahead without passing on track')
                 : ''
   }
 }
 
 // ---------------- carro de 2026: asas ativas e energia ----------------
 const car2026: Scene = (svg) => {
-  const segs: [string, number][] = [['RETA', 260], ['FREADA', 90], ['CURVA', 90]]
+  const segs: [string, number][] = [
+    [tr('RETA', 'STRAIGHT'), 260],
+    [tr('FREADA', 'BRAKING'), 90],
+    [tr('CURVA', 'CORNER'), 90],
+  ]
   let x = 20
   for (const [s, w] of segs) {
     el('rect', { x, y: 14, width: w - 4, height: 18, rx: 4, fill: '#1a1a20', stroke: C.line }, svg)
@@ -274,8 +291,8 @@ const car2026: Scene = (svg) => {
     el('line', { y1: 70 + i * 22, y2: 70 + i * 22, stroke: '#60a5fa', 'stroke-width': 1.5, opacity: 0.35, 'stroke-linecap': 'round' }, svg),
   )
   const eg = el('g', { transform: 'translate(20,236)' }, svg)
-  label(eg, 0, 10, 'COMBUSTÃO')
-  label(eg, 0, 34, 'ELÉTRICO')
+  label(eg, 0, 10, tr('COMBUSTÃO', 'COMBUSTION'))
+  label(eg, 0, 34, tr('ELÉTRICO', 'ELECTRIC'))
   el('rect', { x: 76, y: 2, width: 150, height: 10, rx: 3, fill: '#1a1a20' }, eg)
   const comb = el('rect', { x: 76, y: 2, width: 0, height: 10, rx: 3, fill: '#fb923c' }, eg)
   el('rect', { x: 76, y: 26, width: 150, height: 10, rx: 3, fill: '#1a1a20' }, eg)
@@ -293,7 +310,8 @@ const car2026: Scene = (svg) => {
     const open = t < 7 ? ease(t / 0.8) : 1 - ease((t - 7) / 0.6)
     fFlap.setAttribute('transform', `rotate(${lerp(-14, 0, open)} 81 184)`)
     rFlap.setAttribute('transform', `rotate(${lerp(-28, 0, open)} 385 107)`)
-    wingTxt.textContent = t < 7 ? 'asas abertas: menos resistência' : t >= 10 ? 'asas fechadas: carro grudado no chão' : ''
+    wingTxt.textContent =
+      t < 7 ? tr('asas abertas: menos resistência', 'wings open: less drag') : t >= 10 ? tr('asas fechadas: carro grudado no chão', 'wings closed: car pressed into the ground') : ''
     wingTxt.setAttribute('fill', t < 7 ? C.A : C.green)
     const speed = t < 7 ? lerp(240, 335, t / 7) : t < 10 ? lerp(335, 120, ease((t - 7) / 2.5)) : lerp(120, 165, (t - 10) / 4)
     spd.textContent = String(Math.round(speed))
@@ -307,12 +325,12 @@ const car2026: Scene = (svg) => {
     const regen = t >= 7 && t < 10
     elec.setAttribute('width', String(150 * (deploy ? 0.48 : regen ? 0.3 : t < 3.5 ? 0.2 : 0.25)))
     elec.setAttribute('fill', regen ? C.green : '#22d3ee')
-    elTxt.textContent = deploy ? 'empurrando' : regen ? '⟲ recarregando' : ''
+    elTxt.textContent = deploy ? tr('empurrando', 'deploying') : regen ? tr('⟲ recarregando', '⟲ recharging') : ''
     elTxt.setAttribute('fill', regen ? C.green : '#22d3ee')
     const level = t < 3.5 ? 0.8 - t * 0.02 : t < 7 ? 0.73 - (t - 3.5) * 0.12 : t < 10 ? 0.31 + (t - 7) * 0.12 : 0.67 - (t - 10) * 0.02
     lvl.setAttribute('width', String(102 * level))
     lvl.setAttribute('fill', regen ? C.green : '#22d3ee')
-    batTxt.textContent = `bateria ${Math.round(level * 100)}%`
+    batTxt.textContent = `${tr('bateria', 'battery')} ${Math.round(level * 100)}%`
   }
 }
 
@@ -341,10 +359,10 @@ const flags: Scene = (svg) => {
     const yellow = t >= 3 && t < 6
     fade(sector, yellow ? 0.35 : 0)
     fade(stopped, t >= 3 && t < 9 ? 1 : 0)
-    const [bg, text] = slow ? [C.yellow, 'SAFETY CAR'] : yellow ? [C.yellow, 'AMARELA'] : [C.green, 'VERDE']
+    const [bg, text] = slow ? [C.yellow, 'SAFETY CAR'] : yellow ? [C.yellow, tr('AMARELA', 'YELLOW')] : [C.green, tr('VERDE', 'GREEN')]
     chipBg.setAttribute('fill', bg)
     chipTxt.textContent = text
-    gapTxt.textContent = `do 1º ao 8º: ${(gap * 7 * 90).toFixed(0)} s`
+    gapTxt.textContent = `${tr('do 1º ao 8º', 'P1 to P8')}: ${(gap * 7 * 90).toFixed(0)} s`
   }
 }
 
@@ -369,9 +387,9 @@ const overtake: Scene = (svg) => {
   const b = racer(C.A, 'B')
   const boost = el('g', { opacity: 0 }, svg)
   el('rect', { x: 150, y: 96, width: 180, height: 26, rx: 6, fill: '#0f2a1f', stroke: C.green }, boost)
-  txt(boost, 240, 113, '⚡ MODO DE ULTRAPASSAGEM', { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 900, fill: C.green })
+  txt(boost, 240, 113, tr('⚡ MODO DE ULTRAPASSAGEM', '⚡ OVERTAKE MODE'), { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 900, fill: C.green })
   const meter = el('g', { transform: 'translate(40,22)' }, svg)
-  label(meter, 0, 0, 'DISTÂNCIA DE B PARA A')
+  label(meter, 0, 0, tr('DISTÂNCIA DE B PARA A', 'GAP FROM B TO A'))
   el('rect', { y: 10, width: 400, height: 12, rx: 4, fill: '#1a1a20' }, meter)
   el('line', { x1: 400 / 1.5, x2: 400 / 1.5, y1: 6, y2: 26, stroke: C.green, 'stroke-width': 2 }, meter)
   txt(meter, 400 / 1.5, 40, '1 s', { 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: C.green })
@@ -387,7 +405,7 @@ const overtake: Scene = (svg) => {
     b.setAttribute('transform', `translate(${bx.toFixed(1)},${lane.toFixed(1)})`)
     const speed = t < 3.5 ? 120 : 260
     dashes.forEach((d, i) => d.setAttribute('x', String(480 - ((t * speed + i * 44) % 528))))
-    zone.textContent = t < 3.5 ? 'CURVA' : t < 12 ? 'RETA' : 'FREADA'
+    zone.textContent = t < 3.5 ? tr('CURVA', 'CORNER') : t < 12 ? tr('RETA', 'STRAIGHT') : tr('FREADA', 'BRAKING')
     waves.forEach((w, i) => {
       const x0 = ax - 40 - i * 22
       w.setAttribute('d', `M${x0},191 q5,${i % 2 ? 7 : -7} 10,0 t10,0 t10,0 M${x0},219 q5,${i % 2 ? -7 : 7} 10,0 t10,0`)
@@ -403,7 +421,7 @@ const overtake: Scene = (svg) => {
     const shown = Math.max(0, gap)
     fill.setAttribute('width', (400 * clamp(shown / 1.5)).toFixed(1))
     fill.setAttribute('fill', shown < 1 ? C.green : C.A)
-    val.textContent = gap > 0 ? `${shown.toFixed(1).replace('.', ',')} s atrás` : 'B passou!'
+    val.textContent = gap > 0 ? `${num(shown, 1)} ${tr('s atrás', 's behind')}` : tr('B passou!', 'B is through!')
   }
 }
 
@@ -435,16 +453,16 @@ const telemetry: Scene = (svg) => {
   const gSpeed = el('g', { class: 'fade' }, svg)
   const gPed = el('g', { class: 'fade' }, svg)
   const gDel = el('g', { class: 'fade' }, svg)
-  label(gSpeed, 40, 22, 'VELOCIDADE')
-  label(gPed, 40, 158, 'ACELERADOR E FREIO (A)')
-  label(gDel, 40, 210, 'DIFERENÇA ACUMULADA (B − A)')
+  label(gSpeed, 40, 22, tr('VELOCIDADE', 'SPEED'))
+  label(gPed, 40, 158, tr('ACELERADOR E FREIO (A)', 'THROTTLE AND BRAKE (A)'))
+  label(gDel, 40, 210, tr('DIFERENÇA ACUMULADA (B − A)', 'CUMULATIVE DELTA (B − A)'))
   el('line', { x1: 40, x2: 460, y1: YD(0), y2: YD(0), stroke: '#3a3a44', 'stroke-dasharray': '3 3' }, gDel)
   const pa = el('path', { fill: 'none', stroke: C.B, 'stroke-width': 2 }, gSpeed)
   const pb = el('path', { fill: 'none', stroke: C.A, 'stroke-width': 2 }, gSpeed)
   const pd = el('path', { fill: 'none', stroke: C.A, 'stroke-width': 2 }, gDel)
   const thr = el('path', { fill: 'rgba(52,211,153,.55)' }, gPed)
   const brk = el('path', { fill: 'rgba(225,6,0,.75)' }, gPed)
-  corners.forEach(([c], i) => txt(gSpeed, X(c * (N - 1)), 144, `C${i + 1}`, { 'text-anchor': 'middle', 'font-size': 9, fill: C.muted }))
+  corners.forEach(([c], i) => txt(gSpeed, X(c * (N - 1)), 144, `${tr('C', 'T')}${i + 1}`, { 'text-anchor': 'middle', 'font-size': 9, fill: C.muted }))
   const cursor = el('line', { y1: 30, y2: 290, stroke: '#fff', 'stroke-width': 1, opacity: 0.5 }, svg)
   const end = txt(svg, 460, 290, '', { 'text-anchor': 'end', 'font-size': 12, 'font-weight': 900, fill: C.A })
   const leg = el('g', { transform: 'translate(330,14)' }, svg)
@@ -474,7 +492,7 @@ const telemetry: Scene = (svg) => {
     fade(gSpeed, t < 4 || t >= 12 ? 1 : 0.3)
     fade(gPed, t >= 4 && t < 8 ? 1 : t >= 12 ? 0.6 : 0.25)
     fade(gDel, t >= 8 ? 1 : 0.25)
-    end.textContent = t >= 12 ? `B ${final >= 0 ? '+' : ''}${final.toFixed(3).replace('.', ',')} s` : ''
+    end.textContent = t >= 12 ? `B ${final >= 0 ? '+' : ''}${num(final, 3)} s` : ''
   }
 }
 
@@ -487,10 +505,10 @@ const numbers: Scene = (svg) => {
     return g
   }
   const big = (g: Element) => txt(g, 206, 92, '', { 'text-anchor': 'end', 'font-size': 24, 'font-weight': 900, 'font-style': 'italic', fill: C.text })
-  const g1 = tile(12, 12, 'FORÇA NA FREADA')
-  const g2 = tile(246, 12, 'TEMPERATURA DO FREIO')
-  const g3 = tile(12, 156, 'BATIMENTOS')
-  const g4 = tile(246, 156, 'PESO PERDIDO EM SUOR')
+  const g1 = tile(12, 12, tr('FORÇA NA FREADA', 'BRAKING FORCE'))
+  const g2 = tile(246, 12, tr('TEMPERATURA DO FREIO', 'BRAKE TEMPERATURE'))
+  const g3 = tile(12, 156, tr('BATIMENTOS', 'HEART RATE'))
+  const g4 = tile(246, 156, tr('PESO PERDIDO EM SUOR', 'WEIGHT LOST IN SWEAT'))
   el('path', { d: 'M40,110 A60,60 0 0 1 160,110', fill: 'none', stroke: '#2a2a33', 'stroke-width': 10 }, g1)
   const arc = el('path', { fill: 'none', stroke: C.accent, 'stroke-width': 10 }, g1)
   const needle = el('line', { x1: 100, y1: 110, x2: 100, y2: 58, stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round' }, g1)
@@ -514,16 +532,16 @@ const numbers: Scene = (svg) => {
     const ex = 100 + 60 * Math.cos(ang)
     const ey = 110 - 60 * Math.sin(ang)
     arc.setAttribute('d', k1 > 0.01 ? `M40,110 A60,60 0 0 1 ${ex.toFixed(1)},${ey.toFixed(1)}` : '')
-    gv.textContent = `${(5 * k1).toFixed(1).replace('.', ',')} G`
+    gv.textContent = `${num(5 * k1, 1)} G`
     disc.setAttribute('fill', `rgb(${Math.round(42 + 210 * k2)},${Math.round(42 + 60 * k2)},${Math.round(51 - 30 * k2)})`)
     disc.style.filter = k2 > 0.5 ? `drop-shadow(0 0 ${Math.round(14 * k2)}px rgba(255,120,40,.8))` : ''
-    tv.textContent = `${Math.round(200 + 850 * k2).toLocaleString('pt-BR')} °C`
+    tv.textContent = `${Math.round(200 + 850 * k2).toLocaleString(locale())} °C`
     const bpm = Math.round(70 + 100 * k3)
     const beat = 1 + (k3 > 0 ? 0.12 * Math.max(0, Math.sin(t * (bpm / 60) * Math.PI * 2)) : 0)
     heart.setAttribute('transform', `translate(60,75) scale(${beat.toFixed(3)}) translate(-60,-75)`)
     hv.textContent = `${bpm} bpm`
     drop.setAttribute('transform', `translate(60,${(72 + 8 * Math.sin(t * 3)).toFixed(1)}) scale(${(1 - 0.3 * k4).toFixed(2)}) translate(-60,-72)`)
-    wv.textContent = `−${(3 * k4).toFixed(1).replace('.', ',')} kg`
+    wv.textContent = `−${num(3 * k4, 1)} kg`
     const active = t < 3.5 ? 0 : t < 7 ? 1 : t < 10.5 ? 2 : 3
     tiles.forEach((g, i) => fade(g, i === active ? 1 : i < active ? 0.75 : 0.35))
   }
