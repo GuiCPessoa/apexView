@@ -141,3 +141,12 @@ export function windLabel(degrees: number | null): string {
 export function decimal(text: string | null | undefined): string {
   return text || '—'
 }
+
+/**
+ * Escala para a torre caber na largura da caixa sem rolar para o lado: 1 quando já cabe,
+ * menor quando falta espaço (nunca abaixo de `min`, para o texto continuar legível).
+ */
+export function fitScale(available: number, natural: number, min = 0.6): number {
+  if (!(available > 0) || !(natural > 0) || natural <= available + 0.5) return 1
+  return Math.max(min, Math.floor((available / natural) * 1000) / 1000)
+}

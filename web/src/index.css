@@ -3648,6 +3648,11 @@ select.ms-add {
   overflow: auto;
 }
 
+/* a torre encolhe para caber (useFitWidth): nunca rola para o lado */
+.lv-tower-scroll {
+  overflow-x: hidden;
+}
+
 .lv-tower {
   width: 100%;
   border-collapse: collapse;
@@ -3659,7 +3664,7 @@ select.ms-add {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 0 4px 5px;
+  padding: 0 3px 5px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -3672,7 +3677,7 @@ select.ms-add {
 
 .lv-tower td {
   height: 24px;
-  padding: 1px 4px;
+  padding: 1px 3px;
   text-align: right;
   white-space: nowrap;
   border-top: 1px solid var(--border);
@@ -3740,7 +3745,7 @@ select.ms-add {
 }
 
 .t-drs {
-  margin-right: 4px;
+  margin-right: 3px;
   padding: 0 3px;
   font-family: var(--sans);
   font-size: 9px;
@@ -3758,16 +3763,18 @@ select.ms-add {
   text-align: left;
 }
 
+/* cada mini setor com o mesmo tamanho: o setor cresce com o número de mini setores dele */
 .lv-tower td.t-secs .segs {
   display: inline-flex;
-  width: 46px;
   gap: 1px;
-  margin-right: 4px;
+  margin-right: 3px;
   vertical-align: middle;
 }
 
 .lv-tower td.t-secs .segs i {
-  min-width: 2px;
+  flex: none;
+  width: 3px;
+  min-width: 0;
 }
 
 .lv-tower .t-tyre .tyre {

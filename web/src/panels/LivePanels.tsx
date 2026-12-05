@@ -1,10 +1,10 @@
-import { memo, useMemo, type ReactNode } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import { HelpButton } from '../guide/help'
 import { formatLapTime } from '../lib/data'
 import { winner } from '../lib/duel'
 import { dimmed } from '../lib/focus'
 import { formatLiveGap } from '../lib/live'
-import { decimal, dominanceCount, dominanceSpans, segmentClass, windLabel } from '../lib/liveDisplay'
+import { decimal, dominanceCount, dominanceSpans, fitScale, segmentClass, windLabel } from '../lib/liveDisplay'
 import type { Projection } from '../lib/replay'
 import { COMPOUND } from '../lib/tyres'
 import type { WeatherSample } from '../types/data'
@@ -229,7 +229,36 @@ const TowerRow = memo(
   (a, b) => a.slot === b.slot && a.dim === b.dim && a.onToggle === b.onToggle && rowKey(a.d) === rowKey(b.d),
 )
 
-/** Torre de tempos compacta: cabem os 22 pilotos na coluna da direita sem rolar. */
+/**
+ * Ajusta a escala (CSS zoom) da tabela para ela caber na largura da caixa, sem rolagem lateral.
+ * Mede a largura natural sem zoom; refaz quando a caixa ou o conteúdo (selos BOX, DRS) mudam.
+ */
+function useFitWidth(box: RefObject<HTMLElement | null>, table: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const wrap = box.current
+    const tb = table.current
+    if (!wrap || !tb || typeof ResizeObserver === 'undefined') return
+    let frame = 0
+    const fit = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        tb.style.zoom = ''
+        const k = fitScale(wrap.clientWidth, tb.scrollWidth)
+        if (k < 1) tb.style.zoom = String(k)
+      })
+    }
+    const ro = new ResizeObserver(fit)
+    ro.observe(wrap)
+    ro.observe(tb)
+    fit()
+    return () => {
+      ro.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [box, table])
+}
+
+/** Torre de tempos compacta: cabem os 22 pilotos na coluna da direita sem rolar, nem para o lado. */
 export function LiveTower({
   drivers,
   focus,
@@ -241,9 +270,12 @@ export function LiveTower({
   pair: [string | null, string | null]
   onToggle: (d: string) => void
 }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const table = useRef<HTMLTableElement>(null)
+  useFitWidth(wrap, table)
   return (
-    <div className="lv-scroll">
-      <table className="lv-tower">
+    <div className="lv-scroll lv-tower-scroll" ref={wrap}>
+      <table className="lv-tower" ref={table}>
         <thead>
           <tr>
             <th className="t-pos">P</th>

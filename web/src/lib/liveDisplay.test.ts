@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LiveDriver } from '../types/live'
-import { dominanceCount, dominanceSpans, liveDriverColors, nearestIndex, segmentClass, teamCode, windLabel } from './liveDisplay'
+import { dominanceCount, dominanceSpans, fitScale, liveDriverColors, nearestIndex, segmentClass, teamCode, windLabel } from './liveDisplay'
 
 describe('teamCode', () => {
   it('sigla de cada equipe, sem confundir Red Bull com Racing Bulls', () => {
@@ -86,5 +86,15 @@ describe('cores e textos', () => {
     expect(windLabel(0)).toBe('N')
     expect(windLabel(359)).toBe('N')
     expect(windLabel(null)).toBe('')
+  })
+})
+
+describe('fitScale', () => {
+  it('a torre só encolhe quando não cabe na caixa', () => {
+    expect(fitScale(463, 463)).toBe(1)
+    expect(fitScale(500, 463)).toBe(1)
+    expect(fitScale(400, 463.3)).toBe(0.863) // 400 / 463,3 = 0,8634, arredondado para baixo
+    expect(fitScale(100, 463)).toBe(0.6) // limite de legibilidade
+    expect(fitScale(0, 463)).toBe(1) // caixa ainda sem tamanho
   })
 })
