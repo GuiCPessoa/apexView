@@ -55,7 +55,7 @@ const TEAM_CODE: Record<string, string> = {
 }
 /** Logotipos preparados por pipeline/prepare_images.py em web/public/teams/. */
 const TEAM_LOGO: Record<string, string> = {
-  mercedes: 'mercedes.svg',
+  mercedes: 'mercedes.webp',
   ferrari: 'ferrari.webp',
   redbull: 'redbull.webp',
   mclaren: 'mclaren.webp',
