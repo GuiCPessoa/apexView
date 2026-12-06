@@ -105,6 +105,18 @@ main {
   color: var(--text);
 }
 
+.tabs a .tab-new {
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--accent);
+  vertical-align: 2px;
+}
+
 .tabs a.active {
   color: var(--text);
   background: linear-gradient(90deg, rgba(225, 6, 0, 0.35), rgba(225, 6, 0, 0.04));

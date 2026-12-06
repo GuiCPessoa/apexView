@@ -1,0 +1,2 @@
+# Robô do Bolão (bolao.py e .github/workflows/bolao.yml): só o Firestore, sem FastF1
+google-cloud-firestore==2.34.2

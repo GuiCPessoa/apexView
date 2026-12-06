@@ -1,0 +1,84 @@
+# Robô do Bolão: abre a próxima corrida (palpites fecham no início da classificação) e, depois
+# de cada GP, calcula pontos, ranking e capacetes no Firestore. Lê o resultado de data/, que a
+# publicação automática (publish-data.yml) já deixou no main.
+#
+# Precisa do Secret FIREBASE_SERVICE_ACCOUNT (o JSON da conta de serviço do Firebase, inteiro),
+# em Settings › Secrets and variables › Actions. Sem ele, o robô só avisa e não faz nada.
+#
+# Rodadas de teste (corridas de 2026 já disputadas): aba Actions › "Bolão" › Run workflow,
+# ação "test-open" com ano, rodada e por quantas horas os palpites ficam abertos. A pontuação
+# sai na primeira execução depois do fechamento. "test-reset" apaga tudo o que é de teste.
+name: Bolão
+
+on:
+  schedule:
+    # a cada 30 min, depois da publicação dos dados (que roda aos 5 e aos 35)
+    - cron: '20,50 * * * *'
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: O que fazer
+        type: choice
+        options: [sync, test-open, test-champs, test-reset]
+        default: sync
+      ano:
+        description: Ano da corrida de teste
+        default: '2026'
+      rodada:
+        description: Rodada da corrida de teste (test-open)
+        default: '21'
+      horas:
+        description: Horas com os palpites abertos (test-open e test-champs)
+        default: '48'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bolao
+  cancel-in-progress: false
+
+jobs:
+  bolao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            pipeline
+            data/*/calendar.json
+            data/*/drivers.json
+            data/*/standings.json
+            data/*/*/Q/results.json
+            data/*/*/R/results.json
+            data/*/*/R/laps.json
+            data/*/*/R/meta.json
+            data/*/*/R/track_status.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements-bolao.txt
+
+      - name: Instalar
+        run: pip install -r pipeline/requirements-bolao.txt
+
+      - name: Rodar o robô
+        working-directory: pipeline
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ACAO: ${{ inputs.acao || 'sync' }}
+          ANO: ${{ inputs.ano }}
+          RODADA: ${{ inputs.rodada }}
+          HORAS: ${{ inputs.horas }}
+        run: |
+          case "$ACAO" in
+            sync) python bolao.py sync ;;
+            test-open) python bolao.py test-open "$ANO" "$RODADA" --hours "$HORAS" ;;
+            test-champs) python bolao.py test-champs "$ANO" --hours "$HORAS" ;;
+            test-reset) python bolao.py test-reset ;;
+          esac

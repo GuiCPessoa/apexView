@@ -12,6 +12,11 @@ export type Route =
   | { view: 'drivers'; driver: string | null }
   /** H2H: `pick` é a equipe (companheiros), 'ANT-VER' (pilotos) ou 'mercedes-ferrari' (equipes). */
   | { view: 'h2h'; mode: H2HMode; pick: string | null }
+  /** Bolão: aba aberta (palpite é o início). */
+  | { view: 'bolao'; tab: BolaoTab }
+
+export type BolaoTab = 'palpite' | 'ranking' | 'resultados' | 'campeoes' | 'carreira'
+export const BOLAO_TABS: BolaoTab[] = ['palpite', 'ranking', 'resultados', 'campeoes', 'carreira']
 
 export type H2HMode = 'mates' | 'drivers' | 'teams'
 const H2H_SLUG: Record<H2HMode, string> = { mates: 'companheiros', drivers: 'pilotos', teams: 'equipes' }
@@ -66,6 +71,8 @@ export function parseRoute(hash: string): Route {
       const mode = (Object.entries(H2H_SLUG).find(([, slug]) => slug === rest[0])?.[0] as H2HMode) ?? 'mates'
       return { view: 'h2h', mode, pick: rest[1] && H2H_PICK.test(rest[1]) ? rest[1] : null }
     }
+    case 'bolao':
+      return { view: 'bolao', tab: BOLAO_TABS.find((x) => x === rest[0]) ?? 'palpite' }
     case 'guia':
       return { view: 'guide', topic: rest[0] && /^[a-z0-9-]+$/.test(rest[0]) ? rest[0] : null }
     default:
@@ -91,6 +98,8 @@ export function routeHref(route: Route): string {
       return `#/guia${route.topic ? `/${route.topic}` : ''}`
     case 'drivers':
       return `#/pilotos${route.driver ? `/${route.driver}` : ''}`
+    case 'bolao':
+      return route.tab === 'palpite' ? '#/bolao' : `#/bolao/${route.tab}`
     case 'h2h':
       return route.mode === 'mates' && !route.pick ? '#/h2h' : `#/h2h/${H2H_SLUG[route.mode]}${route.pick ? `/${route.pick}` : ''}`
   }
@@ -156,7 +165,8 @@ export function useRoute(): Route {
       const sameGuide =
         (current.view === 'guide' && next.view === 'guide' && current.topic !== 'volante' && next.topic !== 'volante') ||
         (current.view === 'drivers' && next.view === 'drivers') ||
-        (current.view === 'h2h' && next.view === 'h2h')
+        (current.view === 'h2h' && next.view === 'h2h') ||
+        (current.view === 'bolao' && next.view === 'bolao')
       current = next
       setRoute(next)
       if (!sameGuide) window.scrollTo(0, 0)

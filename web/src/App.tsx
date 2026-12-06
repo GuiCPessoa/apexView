@@ -15,6 +15,7 @@ const views = {
   guide: () => import('./views/GuideView'),
   drivers: () => import('./views/DriversView'),
   h2h: () => import('./views/H2HView'),
+  bolao: () => import('./views/BolaoView'),
 }
 const StandingsView = lazy(views.standings)
 const CalendarView = lazy(views.calendar)
@@ -23,6 +24,7 @@ const LiveView = lazy(views.live)
 const GuideView = lazy(views.guide)
 const DriversView = lazy(views.drivers)
 const H2HView = lazy(views.h2h)
+const BolaoView = lazy(views.bolao)
 
 /** Com o navegador ocioso, baixa as outras telas para a troca de aba ser imediata. */
 function usePreloadViews() {
@@ -37,12 +39,13 @@ function usePreloadViews() {
   }, [])
 }
 
-const TABS: { view: Route['view']; label: () => string }[] = [
+const TABS: { view: Route['view']; label: () => string; badge?: () => string }[] = [
   { view: 'standings', label: () => t('Classificação', 'Standings') },
   { view: 'calendar', label: () => t('Calendário', 'Calendar') },
   { view: 'session', label: () => t('Sessões', 'Sessions') },
   { view: 'drivers', label: () => t('Pilotos', 'Drivers') },
   { view: 'h2h', label: () => 'H2H' },
+  { view: 'bolao', label: () => t('Bolão', 'Predictor'), badge: () => t('NOVO', 'NEW') },
   { view: 'live', label: () => t('Ao vivo', 'Live') },
   { view: 'guide', label: () => t('Guia', 'Guide') },
 ]
@@ -78,6 +81,7 @@ function tabRoute(view: Route['view'], route: Route, year: number | null, sessio
   if (view === 'guide') return { view: 'guide', topic: null }
   if (view === 'drivers') return { view: 'drivers', driver: null }
   if (view === 'h2h') return { view: 'h2h', mode: 'mates', pick: null }
+  if (view === 'bolao') return { view: 'bolao', tab: route.view === 'bolao' ? route.tab : 'palpite' }
   return { view, year: route.view === 'standings' || route.view === 'calendar' ? year : null }
 }
 
@@ -134,6 +138,7 @@ function AppBody() {
                 aria-current={route.view === tab.view ? 'page' : undefined}
               >
                 {tab.label()}
+                {tab.badge && <span className="tab-new">{tab.badge()}</span>}
               </a>
             ))}
           </nav>
@@ -166,6 +171,7 @@ function AppBody() {
           {route.view === 'guide' && <GuideView topic={route.topic} />}
           {index && route.view === 'drivers' && <DriversView index={index} driver={route.driver} />}
           {index && route.view === 'h2h' && <H2HView index={index} mode={route.mode} pick={route.pick} />}
+          {route.view === 'bolao' && <BolaoView tab={route.tab} />}
         </Suspense>
         {index && (route.view === 'standings' || route.view === 'calendar') && !year && (
           <p className="notice">
