@@ -128,6 +128,7 @@ cd live && pytest                # ao vivo
 
 - **Deploy:** o site é estático e fica na Vercel (plano gratuito, pasta raiz `web/`). Todo push na `main` publica uma versão nova. Cache e cabeçalhos de segurança estão em `web/vercel.json`.
 - **Pessoas online:** o contador da barra superior usa o Firebase Realtime Database (plano gratuito). As regras estão em `firebase/database.rules.json`.
+- **Login e Bolão:** login só com Google (Firebase Authentication) e dados no Firestore, no mesmo projeto e plano gratuito. As regras do banco ficam em `firebase/firestore.rules` e são publicadas pelo console do Firebase (Firestore → Regras).
 - **Pastas:** `pipeline/` exporta os dados, `data/` guarda o resultado (formato em [`docs/data-format.md`](docs/data-format.md)), `web/` é o site e `live/` é o backend do ao vivo.
 
 Guia completo de arquitetura, setup e roadmap: [`INICIO.md`](INICIO.md).

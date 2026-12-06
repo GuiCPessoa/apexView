@@ -11,9 +11,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@firebase/app": "^0.16.4",
+    "@firebase/app": "^0.16.7",
+    "@firebase/auth": "^1.13.11",
     "@firebase/database": "^1.1.5",
+    "@firebase/firestore": "^4.20.0",
+    "@fontsource/titillium-web": "^5.3.0",
     "maplibre-gl": "6.17.0",
+    "modern-screenshot": "^4.7.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uplot": "^1.6.32"

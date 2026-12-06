@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Card from '../components/Card'
 import RaceControlFeed from '../components/RaceControlFeed'
 import SessionPicker from '../components/SessionPicker'
+import { SectorsStory, TimesStory } from '../components/Story'
+import { ShareStory } from '../components/StoryShare'
 import WeatherPanel from '../components/WeatherPanel'
 import { loadLaps, loadMeta, loadRaceControl, loadResults, loadWeather } from '../lib/data'
 import { toggleFocus } from '../lib/focus'
@@ -9,6 +11,7 @@ import { neutralizedLaps, pitStops, raceDrivers, totalLaps } from '../lib/race'
 import { formatClock } from '../lib/replay'
 import { useAsync, type SessionTab } from '../lib/route'
 import { latestSession } from '../lib/session'
+import { storyFile } from '../lib/stories'
 import { shownPair } from '../lib/sessionSummary'
 import { similarColors } from '../lib/telemetry'
 import { EvolutionChart, SectorsTable } from '../panels/QualiPanels'
@@ -156,7 +159,18 @@ function Dashboard({ path, meta, results, laps, tab, index, entry, focus: linkFo
           area="res"
           className="results-card ss-res"
           help={facts.kind === 'quali' ? 'fim-de-semana' : undefined}
-          aside={<span className="muted">{t('clique para pôr em foco', 'click to focus')}</span>}
+          aside={
+            <>
+              <span className="muted">{t('clique para pôr em foco', 'click to focus')}</span>
+              {!isRace && (
+                <ShareStory
+                  label={resultTitle}
+                  file={storyFile(meta.year, meta.round, meta.session, facts.kind === 'quali' ? 'classificacao' : 'tempos')}
+                  render={() => <TimesStory meta={meta} results={results} laps={laps} />}
+                />
+              )}
+            </>
+          }
         >
           <div className="lv-scroll">
             {isRace ? (
@@ -177,7 +191,7 @@ function Dashboard({ path, meta, results, laps, tab, index, entry, focus: linkFo
             <StaticFeeds path={path} laps={laps} results={results} focus={focus} onToggle={onToggle} />
           </>
         )}
-        <SessionDuel a={a} b={b} colors={[ca, cb]} facts={facts} />
+        <SessionDuel meta={meta} a={a} b={b} colors={[ca, cb]} facts={facts} />
         <Highlights kind={facts.kind} results={results} laps={laps} />
         <TelemetryPanel path={path} meta={meta} results={results} laps={laps} focus={focus} onFocusChange={setFocus} area="tel" compact />
 
@@ -196,7 +210,19 @@ function Dashboard({ path, meta, results, laps, tab, index, entry, focus: linkFo
             <Card title={t('Evolução da sessão', 'Session progression')} area="evo">
               <EvolutionChart meta={meta} results={results} laps={laps} focus={focus} />
             </Card>
-            <Card title={t('Melhores voltas e setores', 'Best laps and sectors')} area="sec" id="sectors" help="telemetria">
+            <Card
+              title={t('Melhores voltas e setores', 'Best laps and sectors')}
+              area="sec"
+              id="sectors"
+              help="telemetria"
+              aside={
+                <ShareStory
+                  label={t('Melhores voltas e setores', 'Best laps and sectors')}
+                  file={storyFile(meta.year, meta.round, meta.session, 'setores')}
+                  render={() => <SectorsStory meta={meta} results={results} laps={laps} />}
+                />
+              }
+            >
               <SectorsTable results={results} laps={laps} focus={focus} onToggle={onToggle} />
             </Card>
           </>

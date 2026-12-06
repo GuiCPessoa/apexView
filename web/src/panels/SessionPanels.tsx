@@ -2,6 +2,8 @@
 // A sessão · B/C pilotos em foco · F duelo · G destaques.
 import { useMemo, type ReactNode } from 'react'
 import SessionPicker from '../components/SessionPicker'
+import { DuelStory } from '../components/Story'
+import { ShareStory } from '../components/StoryShare'
 import { formatGap, formatLapTime, formatPoints } from '../lib/data'
 import { winner } from '../lib/duel'
 import { pitStops, totalLaps } from '../lib/race'
@@ -19,6 +21,7 @@ import {
   topSpeed,
   type Finish,
 } from '../lib/sessionSummary'
+import { duelLines, storyFile } from '../lib/stories'
 import { fastestLap } from '../lib/telemetry'
 import type { DataIndex, DriverResult, Lap, SessionIndexEntry, SessionMeta } from '../types/data'
 import { Box, DuelSpark } from './LivePanels'
@@ -245,11 +248,13 @@ export function SessionDriverCard({
 // ---------- F · duelo ----------
 
 export function SessionDuel({
+  meta,
   a,
   b,
   colors,
   facts,
 }: {
+  meta: SessionMeta
   a: string | null
   b: string | null
   colors: [string, string]
@@ -330,6 +335,18 @@ export function SessionDuel({
     )
   }
 
+  // story para redes sociais: só no duelo na melhor volta (treinos e classificação)
+  const share =
+    !isRace && gap != null ? (
+      <ShareStory
+        label={title}
+        file={storyFile(meta.year, meta.round, meta.session, 'duelo')}
+        render={() => (
+          <DuelStory meta={meta} results={facts.results} a={a} b={b} colors={[ca, cb]} labels={[label(a), label(b)]} lines={duelLines(laps, a, b)} />
+        )}
+      />
+    ) : undefined
+
   return (
     <Box title={title} className="ss-duel" id="duel" help="ultrapassagem">
       <div className="duel-vs">
@@ -365,6 +382,7 @@ export function SessionDuel({
       <table className="duel-table">
         <tbody>{table}</tbody>
       </table>
+      {share && <div className="duel-share">{share}</div>}
     </Box>
   )
 }

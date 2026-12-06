@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import Card from '../components/Card'
+import { TelemetryStory } from '../components/Story'
+import { ShareStory } from '../components/StoryShare'
 import TelemetryCharts from '../components/TelemetryCharts'
 import { formatLapTime, loadTelemetry, loadTrack } from '../lib/data'
 import { telemetryPair } from '../lib/focus'
 import { makeProjection } from '../lib/replay'
-import { compareLaps, fastestLap, similarColors, textOn } from '../lib/telemetry'
-import type { DriverResult, DriverTelemetry, Lap, SessionMeta, Track } from '../types/data'
+import { storyFile, storyTrace } from '../lib/stories'
+import { compareLaps, fastestLap, similarColors, textOn, type Comparison } from '../lib/telemetry'
+import type { Corner, DriverResult, DriverTelemetry, Lap, SessionMeta, Track } from '../types/data'
 import { t } from '../lib/i18n'
 
 interface Props {
@@ -179,9 +182,25 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
       id={id}
       help="telemetria"
       aside={
-        <span className="muted">
-          {driverB ? t('clique em dois pilotos para comparar', 'click two drivers to compare') : t('só um piloto · escolha B para comparar', 'one driver only · pick B to compare')}
-        </span>
+        <>
+          <span className="muted">
+            {driverB ? t('clique em dois pilotos para comparar', 'click two drivers to compare') : t('só um piloto · escolha B para comparar', 'one driver only · pick B to compare')}
+          </span>
+          {comparison && lapA && driverA && (
+            <TelemetryShare
+              meta={meta}
+              results={results}
+              title={title}
+              comparison={comparison}
+              a={driverA}
+              b={driverB && lapB ? driverB : null}
+              colors={[colorA, colorB]}
+              lapA={{ n: lapNumA, time: lapA.lapTime }}
+              lapB={driverB && lapB ? { n: lapNumB, time: lapB.lapTime } : null}
+              corners={track?.corners ?? []}
+            />
+          )}
+        </>
       }
     >
       {error && <p className="notice error">{error}</p>}
@@ -329,6 +348,34 @@ export default function TelemetryPanel({ path, meta, results, laps, focus, onFoc
         </>
       )}
     </Card>
+  )
+}
+
+/** Botão do story da telemetria: o par e as voltas que estão no painel agora. */
+function TelemetryShare({
+  meta,
+  results,
+  title,
+  comparison,
+  ...story
+}: {
+  meta: SessionMeta
+  results: DriverResult[]
+  title: string
+  comparison: Comparison
+  a: string
+  b: string | null
+  colors: [string, string]
+  lapA: { n: number | null; time: number | null }
+  lapB: { n: number | null; time: number | null } | null
+  corners: Corner[]
+}) {
+  return (
+    <ShareStory
+      label={title}
+      file={storyFile(meta.year, meta.round, meta.session, 'telemetria')}
+      render={() => <TelemetryStory meta={meta} results={results} trace={storyTrace(comparison)} {...story} />}
+    />
   )
 }
 

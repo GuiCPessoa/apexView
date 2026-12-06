@@ -1,0 +1,95 @@
+rules_version = '2';
+
+// Regras do Firestore do Bolão (projeto Firebase "apexView", plano gratuito Spark).
+// Tudo o que não está liberado aqui é proibido. A pontuação, os horários de fechamento
+// dos palpites (races) e os resultados são gravados só pelo GitHub Actions, com a conta
+// de serviço, que não passa por estas regras.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
+    function driver(v) { return v is string && v.matches('^[A-Z]{3}$'); }
+    function driverOrEmpty(v) { return v == null || driver(v); }
+    function teamOrEmpty(v) { return v == null || (v is string && v.matches('^[a-z_]{2,20}$')); }
+
+    // Perfil público: apelido, cor e foto (já reduzida a 256 x 256 no navegador).
+    match /profiles/{uid} {
+      allow read: if true;
+      allow create, update: if isMe(uid)
+        && onlyKeys(['nick', 'color', 'photo', 'updatedAt'])
+        && request.resource.data.nick is string
+        && request.resource.data.nick.matches('^[A-Za-z0-9._]{3,20}$')
+        && request.resource.data.color is string
+        && request.resource.data.color.matches('^#[0-9a-fA-F]{6}$')
+        && (request.resource.data.photo == null
+            || (request.resource.data.photo is string
+                && request.resource.data.photo.matches('^data:image/(webp|jpeg|png);base64,.*')
+                && request.resource.data.photo.size() <= 120000))
+        && request.resource.data.updatedAt == request.time
+        // o apelido precisa estar reservado para esta conta em /nicks
+        && getAfter(/databases/$(database)/documents/nicks/$(request.resource.data.nick.lower())).data.uid == uid;
+      allow delete: if isMe(uid);
+    }
+
+    // Reserva de apelido (em minúsculas), para não existirem dois iguais.
+    match /nicks/{nick} {
+      allow read: if true;
+      allow create: if signedIn()
+        && nick.matches('^[a-z0-9._]{3,20}$')
+        && onlyKeys(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Corrida do Bolão: horário em que os palpites fecham (gravado pelo GitHub Actions).
+    match /races/{raceId} {
+      allow read: if true;
+
+      // Palpite de cada jogador. Antes do fechamento, só o dono vê e altera;
+      // depois, todos veem (a "galera") e ninguém altera mais.
+      match /picks/{uid} {
+        function lockAt() { return get(/databases/$(database)/documents/races/$(raceId)).data.lockAt; }
+        function open() { return exists(/databases/$(database)/documents/races/$(raceId)) && request.time < lockAt(); }
+        function validPick() {
+          let d = request.resource.data;
+          return onlyKeys(['top10', 'sc', 'dnf', 'pole', 'fl', 'team', 'updatedAt'])
+            && d.top10 is list && d.top10.size() == 10
+            && driverOrEmpty(d.top10[0]) && driverOrEmpty(d.top10[1]) && driverOrEmpty(d.top10[2])
+            && driverOrEmpty(d.top10[3]) && driverOrEmpty(d.top10[4]) && driverOrEmpty(d.top10[5])
+            && driverOrEmpty(d.top10[6]) && driverOrEmpty(d.top10[7]) && driverOrEmpty(d.top10[8])
+            && driverOrEmpty(d.top10[9])
+            && (d.sc == null || d.sc is bool)
+            && (d.dnf == null || (d.dnf is int && d.dnf >= 0 && d.dnf <= 22))
+            && driverOrEmpty(d.pole) && driverOrEmpty(d.fl) && teamOrEmpty(d.team)
+            && d.updatedAt == request.time;
+        }
+        allow read: if isMe(uid) || (exists(/databases/$(database)/documents/races/$(raceId)) && request.time >= lockAt());
+        allow create, update: if isMe(uid) && open() && validPick();
+        allow delete: if isMe(uid) && open();
+      }
+    }
+
+    // Palpite de campeões da temporada (fecha no horário gravado em /seasons/{ano}).
+    match /seasons/{season} {
+      allow read: if true;
+
+      match /champs/{uid} {
+        function lockAt() { return get(/databases/$(database)/documents/seasons/$(season)).data.champLockAt; }
+        function open() { return exists(/databases/$(database)/documents/seasons/$(season)) && request.time < lockAt(); }
+        allow read: if isMe(uid) || (exists(/databases/$(database)/documents/seasons/$(season)) && request.time >= lockAt());
+        allow create, update: if isMe(uid) && open()
+          && onlyKeys(['driver', 'team', 'updatedAt'])
+          && driverOrEmpty(request.resource.data.driver)
+          && teamOrEmpty(request.resource.data.team)
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+
+    // Pontos, ranking e capacetes: leitura pública, gravação só pelo GitHub Actions.
+    match /scores/{doc=**} {
+      allow read: if true;
+    }
+  }
+}
