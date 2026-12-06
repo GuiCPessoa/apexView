@@ -1,3 +1,4 @@
+import json
 import feed
 import server
 
@@ -239,3 +240,100 @@ def test_ao_vivo_ressincroniza_com_salto_grande(monkeypatch):
     assert hub.now() == 1000.0
     mono.t = 0.75
     assert hub.now() == 1000.25
+
+
+def test_piloto_so_leva_o_que_mudou():
+    sent: dict = {}
+    a = {"driver": "NOR", "x": 1, "gap": "+1.0", "sectors": [{"time": None}]}
+    b = {"driver": "VER", "x": 5, "gap": None, "sectors": []}
+    assert server.diff_drivers([a, b], sent) == [a, b]  # primeiro envio: inteiros
+    a2 = {**a, "x": 2}
+    b2 = {**b, "gap": "+0.5", "sectors": [{"time": 30.1}]}
+    assert server.diff_drivers([b2, a2], sent) == [  # ordem da torre mantida
+        {"driver": "VER", "gap": "+0.5", "sectors": [{"time": 30.1}]},
+        {"driver": "NOR", "x": 2},
+    ]
+    assert server.diff_drivers([a2], sent) == [{"driver": "NOR"}]
+    assert set(sent) == {"NOR"}  # quem saiu da lista sai da memória
+
+
+class FakeSocket:
+    def __init__(self, hold=False):
+        import asyncio
+
+        self.texts: list[dict] = []
+        self.gate = asyncio.Event()
+        if not hold:
+            self.gate.set()
+
+    async def send_text(self, text):
+        await self.gate.wait()
+        self.texts.append(json.loads(text))
+
+    async def close(self, code=1000):
+        self.closed = code
+
+
+def _snapshot_state(monkeypatch, x):
+    rows = [{"driver": "NOR", "x": x, "gap": "+1.0"}, {"driver": "VER", "x": 0, "gap": None}]
+    monkeypatch.setattr(server.hub, "snapshot", lambda: {"type": "snapshot", "time": 1.0, "drivers": [dict(r) for r in rows],
+                                                          "outline": None, "raceControl": [], "weatherHistory": [], "dominance": None})
+
+
+def test_envio_a_todos_sem_esperar_o_lento(monkeypatch):
+    import asyncio
+
+    async def run():
+        fast, slow, old = FakeSocket(), FakeSocket(hold=True), FakeSocket()
+        clients = {ws: server.Client(ws, protocol) for ws, protocol in ((fast, 2), (slow, 2), (old, 1))}
+        monkeypatch.setattr(server.hub, "clients", clients)
+        caster = server.Broadcaster()
+        for i, x in enumerate((1, 2, 3)):
+            _snapshot_state(monkeypatch, x)
+            caster.tick(float(i))
+            await asyncio.sleep(0)
+        # o rápido recebeu os três: o completo e depois só o que mudou
+        assert [m.get("full", False) for m in fast.texts] == [True, False, False]
+        assert fast.texts[0]["lapGaps"] == {}
+        assert fast.texts[1]["drivers"] == [{"driver": "NOR", "x": 2}, {"driver": "VER"}]
+        assert "outline" not in fast.texts[1]
+        # o site antigo recebe os pilotos inteiros
+        assert old.texts[2]["drivers"][0] == {"driver": "NOR", "x": 3, "gap": "+1.0"}
+        # o lento, preso no primeiro, não atrasou ninguém e recebe o completo quando liberar
+        assert slow.texts == []
+        assert clients[slow].full
+        slow.gate.set()
+        await asyncio.sleep(0)
+        _snapshot_state(monkeypatch, 4)
+        caster.tick(3.0)
+        await asyncio.sleep(0)
+        assert [m.get("full", False) for m in slow.texts] == [True, True]
+        assert slow.texts[-1]["drivers"][0]["x"] == 4
+
+    asyncio.run(run())
+
+
+def test_cliente_preso_e_desconectado(monkeypatch):
+    import asyncio
+
+    async def run():
+        stuck = FakeSocket(hold=True)
+        monkeypatch.setattr(server.hub, "clients", {stuck: server.Client(stuck, 2)})
+        _snapshot_state(monkeypatch, 1)
+        caster = server.Broadcaster()
+        caster.tick(0.0)
+        caster.tick(5.0)
+        assert stuck in server.hub.clients
+        caster.tick(server.SLOW_CLIENT_S + 1)
+        await asyncio.sleep(0)
+        assert stuck not in server.hub.clients
+        assert stuck.closed == 1013
+
+    asyncio.run(run())
+
+
+def test_websocket_manda_o_completo_com_historico_do_duelo():
+    client = _client()
+    with client.websocket_connect(WS_URL + "?v=2", headers={"origin": "http://localhost:5173"}) as ws:
+        first = ws.receive_json()
+        assert first["full"] is True and "lapGaps" in first

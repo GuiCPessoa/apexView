@@ -249,3 +249,16 @@ def test_setor_traz_mini_setores_e_tempo_anterior():
     assert s == {"time": None, "best": None, "previous": 31.2, "segments": [2049, 0]}
     assert _speed({"Value": "283", "OverallFastest": True}) == {"value": 283, "best": "overall"}
     assert _speed({"Value": ""}) is None
+
+
+def test_diferenca_para_o_lider_por_volta():
+    st = LiveState()
+    st.apply(Message(T0, "DriverList", {"1": {"Tla": "VER"}, "4": {"Tla": "NOR"}}))
+    st.apply(Message(T0, "TimingData", {"Lines": {
+        "1": {"Position": "1", "GapToLeader": "LAP 10", "NumberOfLaps": 10},
+        "4": {"Position": "2", "GapToLeader": "+1.500", "NumberOfLaps": 10},
+    }}))
+    st.apply(Message(T0 + 5, "TimingData", {"Lines": {"4": {"GapToLeader": "+1.800"}}}))  # última da volta fica
+    st.apply(Message(T0 + 90, "TimingData", {"Lines": {"4": {"GapToLeader": "+2.100", "NumberOfLaps": 11}}}))
+    st.apply(Message(T0 + 95, "TimingData", {"Lines": {"4": {"GapToLeader": "1 L"}}}))  # volta de atraso: não vira número
+    assert st.lap_gaps() == {"VER": [[10, 0.0]], "NOR": [[10, 1.8], [11, 2.1]]}

@@ -38,6 +38,18 @@ export class LapGaps {
     }
   }
 
+  /**
+   * Histórico que o servidor manda no snapshot completo (`lapGaps`): ao abrir a tela no meio da
+   * corrida, a tendência já aparece com as voltas anteriores.
+   */
+  seed(history: Readonly<Record<string, readonly (readonly [number, number])[]>>): void {
+    for (const [driver, laps] of Object.entries(history)) {
+      let mine = this.by.get(driver)
+      if (!mine) this.by.set(driver, (mine = new Map()))
+      for (const [lap, gap] of laps) mine.set(lap, gap)
+    }
+  }
+
   /** [volta, quanto B está atrás de A] das últimas `count` voltas que os dois completaram. */
   series(a: Pick<LiveDriver, 'driver' | 'laps'>, b: Pick<LiveDriver, 'driver' | 'laps'>, count = 12): [number, number][] {
     const la = this.by.get(a.driver)

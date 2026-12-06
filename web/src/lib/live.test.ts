@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import type { LiveSnapshot } from '../types/live'
-import { DELAY_MARGIN_MS, DelayBuffer, accountKind, bufferKey, emptySticky, formatExpiry, formatLiveGap, formatRemaining, loginUrl, sourceKey, tracePoints, withSticky, withoutTraces } from './live'
+import type { LiveDriver, LiveSnapshot } from '../types/live'
+import {
+  DELAY_MARGIN_MS,
+  DelayBuffer,
+  RECONNECT_MAX_MS,
+  accountKind,
+  autoConnect,
+  bufferKey,
+  emptySticky,
+  formatExpiry,
+  formatLiveGap,
+  formatRemaining,
+  isLoopback,
+  loginUrl,
+  reconnectDelay,
+  socketUrl,
+  sourceKey,
+  tracePoints,
+  withDrivers,
+  withSticky,
+  withoutTraces,
+} from './live'
 
 describe('DelayBuffer', () => {
   it('devolve o valor de alguns segundos atrás', () => {
@@ -148,5 +168,48 @@ describe('conta F1 TV', () => {
     expect(loginUrl('wss://exemplo.dev/ws')).toBe('https://exemplo.dev/login')
     expect(loginUrl('não é url')).toBeNull()
     expect(loginUrl('http://127.0.0.1:8000/ws')).toBeNull()
+  })
+})
+
+describe('conexão com o backend', () => {
+  it('pede o protocolo 2', () => {
+    expect(socketUrl('ws://127.0.0.1:8000/ws')).toBe('ws://127.0.0.1:8000/ws?v=2')
+  })
+
+  it('espera cada vez mais entre as tentativas, até 60 s', () => {
+    expect([0, 1, 2, 3].map(reconnectDelay)).toEqual([2000, 4000, 8000, 16000])
+    expect(reconnectDelay(20)).toBe(RECONNECT_MAX_MS)
+  })
+
+  it('no site publicado, só conecta ao computador de quem abre depois de pedir', () => {
+    expect(isLoopback('ws://127.0.0.1:8000/ws')).toBe(true)
+    expect(isLoopback('wss://live.example.com/ws')).toBe(false)
+    expect(autoConnect('localhost', 'ws://127.0.0.1:8000/ws', false)).toBe(true)
+    expect(autoConnect('apexview-peach.vercel.app', 'ws://127.0.0.1:8000/ws', false)).toBe(false)
+    expect(autoConnect('apexview-peach.vercel.app', 'ws://127.0.0.1:8000/ws', true)).toBe(true)
+    expect(autoConnect('apexview-peach.vercel.app', 'wss://live.example.com/ws', false)).toBe(true)
+  })
+})
+
+describe('withDrivers', () => {
+  const snap = (drivers: Partial<LiveDriver>[], full = false) => ({ drivers, full }) as unknown as LiveSnapshot
+
+  it('completa cada piloto com o último estado e recomeça no snapshot completo', () => {
+    const last = new Map<string, LiveDriver>()
+    withDrivers(snap([{ driver: 'NOR', x: 1, gap: '+1.0' }, { driver: 'VER', x: 5, gap: null }], true), last)
+    const next = withDrivers(snap([{ driver: 'VER', gap: '+0.5' }, { driver: 'NOR', x: 2 }]), last)
+    expect(next.drivers).toEqual([
+      { driver: 'VER', x: 5, gap: '+0.5' },
+      { driver: 'NOR', x: 2, gap: '+1.0' },
+    ])
+    const full = withDrivers(snap([{ driver: 'NOR', x: 3 }], true), last)
+    expect(full.drivers).toEqual([{ driver: 'NOR', x: 3 }])
+    expect([...last.keys()]).toEqual(['NOR'])
+  })
+
+  it('o histórico do duelo fica guardado entre os snapshots', () => {
+    const last = emptySticky()
+    withSticky({ lapGaps: { NOR: [[1, 0]] } } as unknown as LiveSnapshot, last)
+    expect(withSticky({} as LiveSnapshot, last).lapGaps).toEqual({ NOR: [[1, 0]] })
   })
 })

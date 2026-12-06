@@ -81,7 +81,7 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
   const [delay, setDelay] = useState(0)
   const [focus, setFocus] = useState<string[]>([])
   const [choosing, setChoosing] = useState(false)
-  const { status, snapshot, send, requestTraces, catalog, requestCatalog } = useLiveFeed(delay)
+  const { status, snapshot, send, requestTraces, catalog, requestCatalog, retryAt, staleS, connect, retry } = useLiveFeed(delay)
   const now = useNow(30_000)
   const onToggle = useCallback((d: string) => setFocus((f) => toggleFocus(f, d)), [])
   const track = useExportedTrack(index, snapshot)
@@ -104,11 +104,16 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
   // diferença de cada piloto para o líder em cada volta, para a tendência do duelo (zera ao trocar de sessão)
   const sessionKey = snapshot ? sourceKey(snapshot) : ''
   const lapGaps = useMemo(() => (sessionKey ? new LapGaps() : null), [sessionKey])
+  // histórico do servidor (vem ao conectar): a tendência não recomeça do zero ao abrir a tela
+  const history = snapshot?.lapGaps
+  useEffect(() => {
+    if (history && lapGaps) lapGaps.seed(history)
+  }, [history, lapGaps])
   useEffect(() => {
     if (snapshot && lapGaps) lapGaps.record(snapshot.drivers)
   }, [snapshot, lapGaps])
 
-  if (!snapshot) return <Offline status={status} />
+  if (!snapshot) return <Offline status={status} retryAt={retryAt} onConnect={connect} onRetry={retry} />
 
   const s = snapshot
   const hasSession = s.session.name != null
@@ -193,6 +198,14 @@ export default function LiveView({ index }: { index: DataIndex | null }) {
       )}
       {s.source.loading && <DownloadNotice loading={s.source.loading} />}
       {status !== 'open' && <p className="notice warn">{t('Conexão com o backend perdida; reconectando…', 'Lost the connection to the backend; reconnecting…')}</p>}
+      {status === 'open' && s.source.mode === 'live' && hasSession && staleS > 0 && (
+        <p className="notice warn" role="status">
+          {t(
+            `Sem dados novos do feed da F1 há ${staleS} s: a tela pode estar parada.`,
+            `No new data from the F1 feed for ${staleS} s: the screen may be frozen.`,
+          )}
+        </p>
+      )}
 
 {!hasSession && sessionBox}
       {accountOff && <AccountBanner />}
@@ -285,18 +298,38 @@ function statusLabel(status: string | null): string | null {
   return status ? (map[status] ?? status) : null
 }
 
-function Offline({ status }: { status: LiveStatus }) {
+function Offline({ status, retryAt, onConnect, onRetry }: { status: LiveStatus; retryAt: number | null; onConnect: () => void; onRetry: () => void }) {
+  const now = useNow(1000) * 1000
+  const wait = retryAt != null ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : null
   return (
     <section className="live">
       <div className="hero">
         <div className="hero-title">
           <span className="kicker">{t('Ao vivo', 'Live')}</span>
-          <h1>{t('Backend desligado', 'Backend offline')}</h1>
+          <h1>{status === 'off' ? t('Ao vivo no seu computador', 'Live on your computer') : t('Backend desligado', 'Backend offline')}</h1>
           <p>
-            {status === 'connecting'
-              ? t('Conectando…', 'Connecting…')
-              : t(`Sem resposta de ${LIVE_URL}. Tentando de novo a cada 2 s.`, `No response from ${LIVE_URL}. Retrying every 2 s.`)}
+            {status === 'off'
+              ? t(
+                  'O ao vivo usa o backend que roda no seu computador, com a sua conta F1 TV. Com ele ligado, conecte:',
+                  'Live mode uses the backend running on your computer, with your F1 TV account. With it running, connect:',
+                )
+              : status === 'connecting'
+                ? t('Conectando…', 'Connecting…')
+                : wait != null
+                  ? t(`Sem resposta de ${LIVE_URL}. Nova tentativa em ${wait} s.`, `No response from ${LIVE_URL}. Retrying in ${wait} s.`)
+                  : t(`Sem resposta de ${LIVE_URL}. Tenta de novo quando você voltar para esta aba.`, `No response from ${LIVE_URL}. Retries when you return to this tab.`)}
           </p>
+          {status === 'off' ? (
+            <button type="button" className="btn" onClick={onConnect}>
+              {t('Conectar ao backend', 'Connect to the backend')}
+            </button>
+          ) : (
+            status === 'closed' && (
+              <button type="button" className="btn ghost" onClick={onRetry}>
+                {t('Tentar agora', 'Retry now')}
+              </button>
+            )
+          )}
         </div>
       </div>
       <div className="dash">
@@ -632,6 +665,7 @@ function LiveMap({
           focused: on,
           dim: dimmed(focus, d.driver),
           label: on || (d.position != null && d.position <= 3) ? d.driver : null,
+          priority: on ? 0 : (d.position ?? 99),
         }
       })
   }, [s.drivers, focus, proj, r])

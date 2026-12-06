@@ -53,6 +53,12 @@ TICK_S = 0.25  # 4 snapshots por segundo
 LIVE_EXTRAPOLATE_S = 1.0
 LIVE_RESYNC_S = 2.0  # salto maior que isto na hora do feed (conexão nova, reconexão): segue direto
 TRACES_EVERY_S = 1.0  # telemetria da volta (a parte pesada do snapshot): 1 vez por segundo
+# Um cliente que ainda não terminou de receber o envio anterior pula os seguintes (recebe o snapshot
+# completo quando liberar) e não atrasa os outros; preso por mais que isto, é desconectado.
+SLOW_CLIENT_S = 10.0
+# Versão do protocolo pedida pelo site (ws://…/ws?v=2). Da 2 em diante, cada piloto só leva os
+# campos que mudaram desde o envio anterior; sem ela, vai o piloto inteiro (sites antigos).
+PROTOCOL = 2
 LOGIN_RETRY_S = 5  # ao vivo sem conta conectada: tenta de novo a cada 5 s
 SPEEDS = (1, 2, 4, 8, 16, 32)
 SCHEDULE_CHECK_S = 30  # modo automático: confere o calendário a cada 30 s
@@ -158,15 +164,28 @@ def account_status(refresh: bool = False) -> dict:
     return _account["value"]
 
 
+class Client:
+    """Um site conectado: o que ele pede e o envio em andamento."""
+
+    def __init__(self, ws: WebSocket, protocol: int = 1) -> None:
+        self.ws = ws
+        self.diffs = protocol >= 2  # aceita pilotos só com o que mudou
+        self.wants: list[str] = []  # pilotos cujos traços de volta quer (telemetria ao vivo)
+        self.traces_at: float | None = None  # última telemetria da volta enviada
+        self.full = True  # o próximo envio precisa ser o snapshot completo
+        self.sending: asyncio.Task | None = None
+        self.busy_since: float | None = None
+
+    def busy(self) -> bool:
+        return self.sending is not None and not self.sending.done()
+
+
 class Hub:
     """Estado compartilhado entre a fonte (feed ou gravação) e os clientes WebSocket."""
 
     def __init__(self) -> None:
         self.state = LiveState()
-        self.clients: set[WebSocket] = set()
-        # pilotos cujos traços de volta cada cliente quer (telemetria ao vivo)
-        self.wants: dict[WebSocket, list[str]] = {}
-        self.traces_at: dict[WebSocket, float] = {}  # última telemetria da volta enviada a cada cliente
+        self.clients: dict[WebSocket, Client] = {}
         self.error: str | None = None
         self.mode = "idle"
         # relógio da fonte: tempo do feed no último instante conhecido
@@ -549,8 +568,10 @@ async def handle_command(ws: WebSocket, cmd: dict) -> None:
     """Comandos do site: pilotos da telemetria; na simulação, pausar, velocidade e pular."""
     action = cmd.get("cmd")
     if action == "traces" and isinstance(cmd.get("drivers"), list):
-        hub.wants[ws] = [str(d) for d in cmd["drivers"][:MAX_TRACE_DRIVERS]]
-        hub.traces_at.pop(ws, None)  # trocou de piloto: manda a telemetria já no próximo envio
+        client = hub.clients.get(ws)
+        if client:
+            client.wants = [str(d) for d in cmd["drivers"][:MAX_TRACE_DRIVERS]]
+            client.traces_at = None  # trocou de piloto: manda a telemetria já no próximo envio
         return
     if action == "catalog":
         year = cmd.get("year")
@@ -586,6 +607,22 @@ def drop_unchanged(snap: dict, sent: dict) -> None:
             sent[key] = snap[key]
 
 
+def diff_drivers(rows: list[dict], sent: dict[str, dict]) -> list[dict]:
+    """Cada piloto só com a sigla e os campos que mudaram desde o último envio; atualiza `sent`.
+
+    Entre dois envios quase só mudam posição no mapa e canais do carro: tempos, setores e pneus
+    ficam de fora (~80% a menos). A lista mantém todos os pilotos, na ordem da torre.
+    """
+    out = []
+    for row in rows:
+        last = sent.get(row["driver"])
+        out.append(row if last is None else {k: v for k, v in row.items() if k == "driver" or last.get(k) != v})
+        sent[row["driver"]] = row
+    for gone in set(sent) - {r["driver"] for r in rows}:
+        del sent[gone]
+    return out
+
+
 def traces_due(last: float | None, now: float, every: float = TRACES_EVERY_S) -> bool:
     """Hora de mandar a telemetria da volta de novo? (meio passo de folga para não pular um envio)"""
     return last is None or now - last >= every - TICK_S / 2
@@ -601,35 +638,105 @@ def next_tick(deadline: float, now: float, tick: float = TICK_S) -> float:
     return deadline if deadline > now else now + tick
 
 
+def dumps(obj: dict) -> str:
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
+def full_snapshot(snap: dict) -> dict:
+    """Snapshot completo (quem conecta, troca de sessão ou ficou para trás): marca `full` e leva o
+    histórico das diferenças por volta, para a tendência do duelo não começar do zero."""
+    return {**snap, "full": True, "lapGaps": hub.state.lap_gaps()}
+
+
+def drop_client(ws: WebSocket) -> None:
+    client = hub.clients.pop(ws, None)
+    if client and client.busy():
+        client.sending.cancel()
+
+
+async def send_to(client: Client, text: str) -> None:
+    try:
+        await client.ws.send_text(text)
+    except Exception:
+        hub.clients.pop(client.ws, None)  # desconectou no meio do envio
+
+
+def start_send(client: Client, text: str, mono: float) -> None:
+    client.sending = asyncio.create_task(send_to(client, text))
+    client.busy_since = mono
+
+
+class Broadcaster:
+    """Monta cada envio uma vez e manda a todos ao mesmo tempo, sem esperar um cliente pelo outro."""
+
+    def __init__(self) -> None:
+        self.sent: dict = {}  # STICKY_KEYS já enviados
+        self.sent_drivers: dict[str, dict] = {}  # último estado enviado de cada piloto
+        self.context: tuple | None = None
+
+    def tick(self, mono: float) -> None:
+        # trocou o estado (sessão, pulo na gravação, ao vivo): todo mundo recebe o completo
+        context = (id(hub.state), hub.mode, hub.selected, hub.generation)
+        if context != self.context:
+            self.context = context
+            self.sent.clear()
+            self.sent_drivers.clear()
+            for client in hub.clients.values():
+                client.full = True
+        snap = hub.snapshot()
+        now = snap["time"]
+        diff = dict(snap)
+        drop_unchanged(diff, self.sent)
+        diff["drivers"] = diff_drivers(snap["drivers"], self.sent_drivers)
+        bases = {
+            "diff": diff,
+            "legacy": {**diff, "drivers": snap["drivers"]},  # site antigo: pilotos inteiros
+        }
+        texts: dict[tuple, str] = {}  # clientes que pedem o mesmo recebem o mesmo texto
+        traces: dict[tuple, dict] = {}
+        for client in list(hub.clients.values()):
+            if client.busy():
+                # ainda mandando o anterior: pula este envio e recebe o completo depois
+                client.full = True
+                if client.busy_since is not None and mono - client.busy_since > SLOW_CLIENT_S:
+                    log.warning("Cliente lento desconectado (mais de %.0f s sem receber)", SLOW_CLIENT_S)
+                    drop_client(client.ws)
+                    asyncio.create_task(close_quietly(client.ws))
+                continue
+            kind = "full" if client.full else "diff" if client.diffs else "legacy"
+            if kind == "full" and "full" not in bases:
+                bases["full"] = full_snapshot(snap)
+            wanted = tuple(client.wants)
+            # a telemetria da volta vai 1 vez por segundo; nos outros envios o site repete a última
+            due = bool(wanted) and traces_due(client.traces_at, mono)
+            key = (kind, wanted if due else ())
+            if key not in texts:
+                body = bases[kind]
+                if due:
+                    if wanted not in traces:
+                        traces[wanted] = hub.state.traces(list(wanted), now)
+                    body = {**body, "traces": traces[wanted]}
+                texts[key] = dumps(body)
+            if due:
+                client.traces_at = mono
+            client.full = False
+            start_send(client, texts[key], mono)
+
+
+async def close_quietly(ws: WebSocket) -> None:
+    with contextlib.suppress(Exception):
+        await ws.close(code=1013)
+
+
 async def broadcast() -> None:
-    sent: dict = {}
     loop = asyncio.get_running_loop()
+    caster = Broadcaster()
     deadline = loop.time()
     while True:
         deadline = next_tick(deadline, loop.time())
         await asyncio.sleep(max(0.0, deadline - loop.time()))
-        if not hub.clients:
-            continue
-        snap = hub.snapshot()
-        drop_unchanged(snap, sent)
-        text = json.dumps(snap, ensure_ascii=False, separators=(",", ":"))
-        now = hub.now()
-        mono = loop.time()
-        traces: dict[tuple, str] = {}  # clientes que pedem os mesmos pilotos recebem o mesmo texto
-        for ws in list(hub.clients):
-            wanted = tuple(hub.wants.get(ws, ()))
-            # a telemetria da volta vai 1 vez por segundo; nos outros envios o site repete a última
-            due = bool(wanted) and traces_due(hub.traces_at.get(ws), mono)
-            if due and wanted not in traces:
-                traces[wanted] = json.dumps({**snap, "traces": hub.state.traces(list(wanted), now)}, ensure_ascii=False, separators=(",", ":"))
-            try:
-                await ws.send_text(traces[wanted] if due else text)
-                if due:
-                    hub.traces_at[ws] = mono
-            except Exception:
-                hub.clients.discard(ws)
-                hub.wants.pop(ws, None)
-                hub.traces_at.pop(ws, None)
+        if hub.clients:
+            caster.tick(loop.time())
 
 
 # ---------- App ----------
@@ -768,9 +875,18 @@ def create_app(args: argparse.Namespace) -> FastAPI:
             await ws.close(code=1013)
             return
         await ws.accept()
-        hub.clients.add(ws)
         try:
-            await ws.send_text(json.dumps(hub.snapshot(), ensure_ascii=False))
+            protocol = int(ws.query_params.get("v") or 1)
+        except ValueError:
+            protocol = 1
+        client = Client(ws, protocol)
+        # o completo já vai, como um envio em andamento: até ele sair, os envios seguintes pulam este
+        # cliente (e depois ele recebe outro completo), então nada chega fora de ordem
+        start_send(client, dumps(full_snapshot(hub.snapshot())), time.monotonic())
+        client.full = False
+        hub.clients[ws] = client
+        try:
+            await client.sending
             while True:
                 try:
                     cmd = json.loads(await ws.receive_text())
@@ -778,12 +894,10 @@ def create_app(args: argparse.Namespace) -> FastAPI:
                     continue
                 if isinstance(cmd, dict):
                     await handle_command(ws, cmd)
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, RuntimeError):  # RuntimeError: fechado pelo servidor (cliente lento)
             pass
         finally:
-            hub.clients.discard(ws)
-            hub.wants.pop(ws, None)
-            hub.traces_at.pop(ws, None)
+            drop_client(ws)
 
     return app
 

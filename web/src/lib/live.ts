@@ -1,11 +1,71 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LiveAccount, LiveCatalog, LiveSnapshot } from '../types/live'
+import type { LiveAccount, LiveCatalog, LiveDriver, LiveSnapshot } from '../types/live'
 import { t } from './i18n'
 
 /** Endereço do backend local. Pode ser trocado com VITE_LIVE_URL no .env.local do web/. */
 export const LIVE_URL: string = import.meta.env.VITE_LIVE_URL ?? 'ws://127.0.0.1:8000/ws'
 
-const RECONNECT_MS = 2000
+/** Versão do protocolo pedida ao servidor: da 2 em diante, os pilotos vêm só com o que mudou. */
+export const PROTOCOL = 2
+
+/** Endereço do WebSocket com a versão do protocolo (?v=2). */
+export function socketUrl(base: string): string {
+  try {
+    const url = new URL(base)
+    url.searchParams.set('v', String(PROTOCOL))
+    return url.toString()
+  } catch {
+    return base
+  }
+}
+
+// ---------- Reconexão ----------
+
+/** Espera antes de cada nova tentativa: 2, 4, 8… até 60 s. Zera quando conecta. */
+export const RECONNECT_MIN_MS = 2000
+export const RECONNECT_MAX_MS = 60_000
+export function reconnectDelay(attempt: number): number {
+  return Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** Math.max(0, attempt))
+}
+
+/** O backend roda no computador de quem usa (127.0.0.1)? */
+export function isLoopback(url: string): boolean {
+  try {
+    return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}
+
+const AUTO_CONNECT_KEY = 'apexview.live.connect'
+
+/**
+ * Conecta sozinho? No site local, sempre. No publicado, o backend fica no computador de quem abre
+ * o site: só depois de a pessoa pedir uma vez (fica lembrado neste navegador). Sem isso, todo
+ * visitante tentaria 127.0.0.1 sem parar (e o Chrome pode pedir permissão de rede local).
+ */
+export function autoConnect(pageHost: string, liveUrl: string, remembered: boolean): boolean {
+  return remembered || !isLoopback(liveUrl) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(pageHost)
+}
+
+function rememberedConnect(): boolean {
+  try {
+    return localStorage.getItem(AUTO_CONNECT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function rememberConnect(): void {
+  try {
+    localStorage.setItem(AUTO_CONNECT_KEY, '1')
+  } catch {
+    // modo privado: só vale nesta visita
+  }
+}
+
+/** Sem o horário do feed andar por mais que isto (ao vivo), a tela avisa que os dados pararam. */
+export const STALE_AFTER_S = 15
 
 // ---------- Conta F1 TV ----------
 
@@ -132,10 +192,13 @@ export function withoutTraces(snap: LiveSnapshot): LiveSnapshot {
   return rest
 }
 
-/** Campos que o servidor só manda quando mudam (a telemetria da volta, 1 vez por segundo). */
-const STICKY_KEYS = ['outline', 'raceControl', 'weatherHistory', 'traces', 'dominance'] as const
+/**
+ * Campos que o servidor só manda quando mudam (a telemetria da volta, 1 vez por segundo; o
+ * histórico do duelo, só no snapshot completo).
+ */
+const STICKY_KEYS = ['outline', 'raceControl', 'weatherHistory', 'traces', 'dominance', 'lapGaps'] as const
 export type StickyFields = Required<Pick<LiveSnapshot, (typeof STICKY_KEYS)[number]>>
-export const emptySticky = (): StickyFields => ({ outline: null, raceControl: [], weatherHistory: [], traces: {}, dominance: null })
+export const emptySticky = (): StickyFields => ({ outline: null, raceControl: [], weatherHistory: [], traces: {}, dominance: null, lapGaps: {} })
 
 /**
  * Completa um snapshot com os últimos valores recebidos dos campos que só vêm quando mudam
@@ -148,6 +211,25 @@ export function withSticky(snap: LiveSnapshot, last: StickyFields): LiveSnapshot
     ;(out as Record<string, unknown>)[key] = last[key]
   }
   return out
+}
+
+/**
+ * Completa os pilotos: no protocolo 2, cada um vem só com a sigla e o que mudou desde o envio
+ * anterior. `last` guarda o último estado inteiro de cada piloto; o snapshot completo (`full`)
+ * recomeça do zero. A lista recebida tem todos os pilotos, na ordem da torre.
+ */
+export function withDrivers(snap: LiveSnapshot, last: Map<string, LiveDriver>): LiveSnapshot {
+  if (snap.full) last.clear()
+  const seen = new Set<string>()
+  const drivers = snap.drivers.map((row) => {
+    const prev = last.get(row.driver)
+    const d = prev ? { ...prev, ...row } : row
+    last.set(row.driver, d)
+    seen.add(row.driver)
+    return d
+  })
+  for (const key of [...last.keys()]) if (!seen.has(key)) last.delete(key)
+  return { ...snap, drivers }
 }
 
 /** "+1.234" -> "+1.234"; "LAP 34" -> "Volta 34"; "1 L" -> "+1 V". */
@@ -200,20 +282,30 @@ export function bufferKey(snap: LiveSnapshot): string {
   return `${sourceKey(snap)}:${snap.source.generation ?? 0}`
 }
 
-export type LiveStatus = 'connecting' | 'open' | 'closed'
+export type LiveStatus = 'connecting' | 'open' | 'closed' | 'off'
 
 /**
  * Conecta ao backend e reconecta sozinho. Devolve o snapshot a mostrar (com atraso),
  * o estado da conexão e uma função para mandar comandos (controles da simulação).
+ *
+ * Reconexão: espera crescente (2, 4, 8… até 60 s) e nenhuma tentativa com a aba escondida; ao
+ * voltar para a aba, tenta na hora. No site publicado, só conecta depois de `connect()`.
  */
 export function useLiveFeed(delayS: number) {
-  const [status, setStatus] = useState<LiveStatus>('connecting')
+  const [enabled, setEnabled] = useState(() =>
+    typeof window === 'undefined' ? true : autoConnect(window.location.hostname, LIVE_URL, rememberedConnect()),
+  )
+  const [status, setStatus] = useState<LiveStatus>(enabled ? 'connecting' : 'off')
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null)
   const [catalog, setCatalog] = useState<LiveCatalog | null>(null)
+  const [retryAt, setRetryAt] = useState<number | null>(null)
+  const [staleS, setStaleS] = useState(0)
   const lastKey = useRef<string | null>(null)
   const buffer = useRef(new DelayBuffer<LiveSnapshot>(undefined, withoutTraces))
   const reschedule = useRef<() => void>(() => undefined)
+  const retryNow = useRef<() => void>(() => undefined)
   const sticky = useRef<StickyFields>(emptySticky())
+  const drivers = useRef(new Map<string, LiveDriver>())
   const socket = useRef<WebSocket | null>(null)
   const delayRef = useRef(delayS)
   const traceDrivers = useRef<string[]>([])
@@ -224,8 +316,13 @@ export function useLiveFeed(delayS: number) {
   }, [delayS])
 
   useEffect(() => {
+    if (!enabled) return
     let closed = false
     let retry = 0
+    let attempt = 0
+    // horário do feed mais novo e quando ele andou pela última vez (dados parados)
+    let feedTime = 0
+    let advancedAt = Date.now()
     // Cada snapshot aparece no seu instante (chegada + atraso). Sem atraso, na hora em que chega.
     // Um relógio fixo de 250 ms contra envios de ~250–270 ms repetia um snapshot e pulava o seguinte,
     // e os carros paravam meio segundo no mapa.
@@ -243,11 +340,25 @@ export function useLiveFeed(delayS: number) {
       show()
     }
     reschedule.current = restart
+    const staleTimer = window.setInterval(() => {
+      const s = Math.floor((Date.now() - advancedAt) / 1000)
+      setStaleS(socket.current?.readyState === WebSocket.OPEN && s >= STALE_AFTER_S ? s : 0)
+    }, 1000)
+    const schedule = () => {
+      const wait = reconnectDelay(attempt++)
+      setRetryAt(Date.now() + wait)
+      retry = window.setTimeout(connect, wait)
+    }
     const connect = () => {
+      retry = 0
+      setRetryAt(null)
+      if (document.hidden) return // aba escondida: tenta quando ela voltar (visibilitychange)
       setStatus('connecting')
-      const ws = new WebSocket(LIVE_URL)
+      const ws = new WebSocket(socketUrl(LIVE_URL))
       socket.current = ws
       ws.onopen = () => {
+        attempt = 0
+        advancedAt = Date.now()
         setStatus('open')
         if (traceDrivers.current.length) ws.send(JSON.stringify({ cmd: 'traces', drivers: traceDrivers.current }))
       }
@@ -258,7 +369,11 @@ export function useLiveFeed(delayS: number) {
             setCatalog(msg)
             return
           }
-          const snap = msg
+          const snap = withDrivers(msg, drivers.current)
+          if (snap.time > feedTime) {
+            feedTime = snap.time
+            advancedAt = Date.now()
+          }
           const key = bufferKey(snap)
           const changed = key !== lastKey.current
           if (changed) {
@@ -266,6 +381,7 @@ export function useLiveFeed(delayS: number) {
             buffer.current.clear()
             sticky.current.traces = {} // telemetria da sessão (ou do instante) anterior não vale mais
             lastKey.current = key
+            feedTime = snap.time
           }
           buffer.current.push(withSticky(snap, sticky.current), Date.now(), delayRef.current * 1000)
           if (changed) restart()
@@ -279,18 +395,41 @@ export function useLiveFeed(delayS: number) {
         if (socket.current === ws) socket.current = null
         if (closed) return
         setStatus('closed')
-        retry = window.setTimeout(connect, RECONNECT_MS)
+        schedule()
       }
     }
+    retryNow.current = () => {
+      if (socket.current) return
+      window.clearTimeout(retry)
+      attempt = 0
+      connect()
+    }
+    const onVisible = () => {
+      if (!document.hidden && !socket.current) retryNow.current()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     connect()
     return () => {
       closed = true
       reschedule.current = () => undefined
+      retryNow.current = () => undefined
+      document.removeEventListener('visibilitychange', onVisible)
       window.clearTimeout(retry)
       window.clearTimeout(timer)
+      window.clearInterval(staleTimer)
       socket.current?.close()
     }
+  }, [enabled])
+
+  /** Site publicado: conecta ao backend deste computador (e lembra a escolha). */
+  const connect = useCallback(() => {
+    rememberConnect()
+    setStatus('connecting')
+    setEnabled(true)
   }, [])
+
+  /** Tenta de novo agora, sem esperar a próxima tentativa. */
+  const retry = useCallback(() => retryNow.current(), [])
 
   const send = (cmd: Record<string, unknown>) => {
     socket.current?.send(JSON.stringify(cmd))
@@ -311,5 +450,5 @@ export function useLiveFeed(delayS: number) {
     }
   }, [])
 
-  return { status, snapshot, send, requestTraces, catalog, requestCatalog }
+  return { status, snapshot, send, requestTraces, catalog, requestCatalog, retryAt, staleS, connect, retry }
 }

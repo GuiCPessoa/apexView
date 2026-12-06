@@ -55,3 +55,19 @@ describe('winner', () => {
     expect(winner(null, 1)).toBeNull()
   })
 })
+
+describe('LapGaps.seed', () => {
+  it('a tendência já começa com o histórico do servidor', () => {
+    const h = new LapGaps()
+    h.seed({ NOR: [[8, 0], [9, 0]], VER: [[8, 1.2], [9, 1.5]] })
+    h.record([
+      { driver: 'NOR', gap: null, position: 1, laps: 10 },
+      { driver: 'VER', gap: '+1.9', position: 2, laps: 10 },
+    ])
+    expect(h.series({ driver: 'NOR', laps: 10 }, { driver: 'VER', laps: 10 })).toEqual([
+      [8, 1.2],
+      [9, 1.5],
+      [10, 1.9],
+    ])
+  })
+})

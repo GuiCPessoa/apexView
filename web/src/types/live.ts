@@ -112,6 +112,8 @@ export interface LiveTrace {
 
 export interface LiveSnapshot {
   type: 'snapshot'
+  /** Snapshot completo (ao conectar, ao trocar de sessão ou depois de um envio pulado). */
+  full?: boolean
   time: number // epoch UTC (s) do feed
   session: {
     meeting: string | null
@@ -129,7 +131,13 @@ export interface LiveSnapshot {
   weather: Omit<WeatherSample, 'time'> | null
   /** Amostras de clima da sessão (time = epoch UTC). Ausente = igual ao último recebido. */
   weatherHistory?: WeatherSample[]
+  /**
+   * No protocolo 2 (ws://…/ws?v=2), fora do snapshot completo cada piloto vem só com a sigla e o
+   * que mudou; o site completa com o último estado (`withDrivers`). Depois disso, inteiros.
+   */
   drivers: LiveDriver[]
+  /** Por sigla, [volta, diferença para o líder (s)] das voltas já vistas. Só no snapshot completo. */
+  lapGaps?: Record<string, [number, number][]>
   /** Todas as mensagens da direção de prova, em ordem (time = epoch UTC). Ausente = igual ao último recebido. */
   raceControl?: RaceControlMessage[]
   /** Traçado (metros). Ausente = igual ao último recebido; null = ainda não montado. */

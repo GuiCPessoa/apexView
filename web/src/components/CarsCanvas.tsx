@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { cssVar } from '../lib/chart'
 import { CarMotion, fitViewBox, pickCar, type Fit } from '../lib/carMotion'
+import { labelOrigin, placeLabels, type LabelCorner, type LabelItem } from '../lib/mapLabels'
 
 export interface CanvasCar {
   id: string
@@ -11,6 +12,8 @@ export interface CanvasCar {
   focused: boolean
   dim: boolean
   label: string | null
+  /** Prioridade do rótulo quando eles se encostam (menor = mais importante). */
+  priority?: number
 }
 
 interface Props {
@@ -41,6 +44,7 @@ export default function CarsCanvas({ viewBox, cars, labelSize, onPick, snapDista
   const frame = useRef(0)
   const drawRef = useRef<() => void>(() => undefined)
   const pickRef = useRef(onPick)
+  const corners = useRef(new Map<string, LabelCorner>()) // canto de cada rótulo no quadro anterior
 
   useEffect(() => {
     pickRef.current = onPick
@@ -54,6 +58,7 @@ export default function CarsCanvas({ viewBox, cars, labelSize, onPick, snapDista
     const surface = cssVar('--surface', '#131317')
     const text = cssVar('--text', '#ececf0')
     const font = getComputedStyle(canvas).fontFamily || 'sans-serif'
+    const widths = new Map<string, number>() // largura de cada sigla, medida uma vez por tamanho
 
     let lastDraw = -Infinity
     const frameMs = 1000 / CAR_FPS
@@ -77,6 +82,7 @@ export default function CarsCanvas({ viewBox, cars, labelSize, onPick, snapDista
       ctx.setTransform(fit.scale * s.dpr, 0, 0, fit.scale * s.dpr, fit.ox * s.dpr, fit.oy * s.dpr)
       ctx.font = `800 ${s.labelSize}px ${font}`
       ctx.lineJoin = 'round'
+      const labels: (LabelItem & { text: string; priority: number })[] = []
       for (const car of s.cars) {
         const p = motion.current.position(car.id, now)
         if (!p) continue
@@ -90,12 +96,29 @@ export default function CarsCanvas({ viewBox, cars, labelSize, onPick, snapDista
         ctx.strokeStyle = car.focused ? '#fff' : surface
         ctx.stroke()
         if (car.label) {
-          ctx.lineWidth = s.labelSize * 0.16
-          ctx.strokeStyle = surface
-          ctx.strokeText(car.label, p[0] + car.r * 2, p[1] - car.r * 1.4)
-          ctx.fillStyle = text
-          ctx.fillText(car.label, p[0] + car.r * 2, p[1] - car.r * 1.4)
+          const wKey = `${car.label}@${s.labelSize}`
+          let w = widths.get(wKey)
+          if (w == null) widths.set(wKey, (w = ctx.measureText(car.label).width))
+          labels.push({ id: car.id, text: car.label, x: p[0], y: p[1], r: car.r, w, h: s.labelSize, keep: car.focused, priority: car.priority ?? 99 })
         }
+      }
+      // rótulos por cima de todos os carros, cada um num canto livre (o mais importante escolhe antes)
+      labels.sort((a, b) => a.priority - b.priority)
+      const placed = placeLabels(labels, corners.current)
+      ctx.globalAlpha = 1
+      ctx.lineWidth = s.labelSize * 0.16
+      for (const it of labels) {
+        const corner = placed.get(it.id)
+        if (corner == null) {
+          corners.current.delete(it.id)
+          continue
+        }
+        corners.current.set(it.id, corner)
+        const [lx, ly] = labelOrigin(it, corner)
+        ctx.strokeStyle = surface
+        ctx.strokeText(it.text, lx, ly)
+        ctx.fillStyle = text
+        ctx.fillText(it.text, lx, ly)
       }
       ctx.globalAlpha = 1
       if (motion.current.moving(now)) frame.current = requestAnimationFrame(tick)

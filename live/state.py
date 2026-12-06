@@ -47,6 +47,7 @@ SEGMENT_ON_TRACK = (2048, 2049, 2051)
 SEGMENT_SAMPLES = 20  # posições guardadas por mini setor para achar onde ele termina
 # "CAR 44 (HAM)" nas mensagens que não trazem RacingNumber
 CAR_IN_MESSAGE = re.compile(r"\bCARS? (\d{1,2}) \(([A-Z]{3})\)")
+GAP_SECONDS = re.compile(r"^\+?(\d+(?:\.\d+)?)$")  # "+1.234"; "1 L" e "LAP 34" não viram número
 
 
 def merge(base, patch):
@@ -243,6 +244,8 @@ class LiveState:
         self._segment_owner: dict[int, str] = {}
         self._segment_ends: dict[int, deque] = {}
         self._dominance: dict | None = None  # cache; None = refazer
+        # diferença para o líder (s) de cada carro ao fim de cada volta: a tendência do duelo
+        self._lap_gaps: dict[str, dict[int, float]] = {}
 
     # ---------- Entrada ----------
 
@@ -254,6 +257,7 @@ class LiveState:
             self.topics[msg.topic] = merge(self.topics.get(msg.topic), msg.data)
             if msg.topic == "TimingData":
                 self._watch_segments(msg)
+                self._watch_gaps(msg)
             if msg.topic == "WeatherData":
                 self._record_weather(msg.time)
         elif msg.topic == "Position":
@@ -300,6 +304,27 @@ class LiveState:
                     (x0, y0), (x1, y1) = points[0], points[-1]
                     if math.hypot(x1 - x0, y1 - y0) <= MAX_OUTLINE_GAP_M:
                         self.outline = points
+
+    def _watch_gaps(self, msg: Message) -> None:
+        """Diferença para o líder de quem mudou, na volta em que está (o último valor da volta fica)."""
+        lines = ((self.topics.get("TimingData") or {}).get("Lines")) or {}
+        for num in ((msg.data or {}).get("Lines") or {}):
+            line = lines.get(num)
+            if not isinstance(line, dict) or not isinstance(line.get("NumberOfLaps"), int):
+                continue
+            gap = gap_seconds(line)
+            if gap is not None:
+                self._lap_gaps.setdefault(num, {})[line["NumberOfLaps"]] = gap
+
+    def lap_gaps(self) -> dict[str, list[list[float]]]:
+        """Por sigla, [volta, diferença para o líder] de cada volta já vista, em ordem."""
+        listing = self.topics.get("DriverList") or {}
+        out = {}
+        for num, laps in self._lap_gaps.items():
+            tla = (listing.get(num) or {}).get("Tla") if isinstance(listing.get(num), dict) else None
+            if tla:
+                out[tla] = [[lap, gap] for lap, gap in sorted(laps.items())]
+        return out
 
     def _watch_segments(self, msg: Message) -> None:
         """Mini setores que mudaram de cor: quem fez o roxo e onde o carro estava (fim do trecho)."""
@@ -528,6 +553,14 @@ class LiveState:
             })
         rows.sort(key=lambda r: (r["position"] or 99, r["line"] or 99))
         return rows
+
+
+def gap_seconds(line: dict) -> float | None:
+    """Diferença para o líder em segundos (líder = 0), como `gapSeconds` do site."""
+    if str(line.get("Position", "")) == "1":
+        return 0.0
+    match = GAP_SECONDS.match(str(line.get("GapToLeader") or "").strip())
+    return float(match.group(1)) if match else None
 
 
 def indexed(value):

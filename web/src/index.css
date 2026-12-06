@@ -4049,11 +4049,40 @@ select.ms-add {
     grid-template-areas: 'ses' 'drvA' 'drvB' 'map' 'duel' 'wx' 'tel' 'tower' 'rc';
   }
 
+  /* mapa no celular: cabeçalho em duas linhas (título; bandeira e Carros/Domínio) e a altura
+     segue o traçado, sem faixa vazia embaixo */
   .lv-map {
-    height: 340px;
+    height: auto;
+  }
+
+  .lv-map .lv-hd {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .lv-map .lv-hd h3 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lv-map .lv-aside {
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .lv-map .flag {
+    white-space: nowrap;
+  }
+
+  .lv-map .track-map {
+    height: auto;
+    max-height: 62vh;
   }
 
   .lv-map .dominance {
+    min-height: 300px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto auto auto;
   }
