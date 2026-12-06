@@ -21,7 +21,7 @@ data/
     ├── standings.json              # classificação de pilotos e construtores (Jolpica)
     ├── outlines.json               # traçado simplificado de cada rodada (para o calendário)
     ├── circuits.json               # traçado geográfico (lon/lat) de cada rodada (mapa do calendário)
-    ├── h2h.json                    # corrida, classificação e ritmo de cada rodada (tela H2H)
+    ├── h2h.json                    # classificação, sprint, corrida e ritmo de cada rodada (tela H2H)
     ├── drivers.json                # carreira dos pilotos do grid (Jolpica), para a tela Pilotos
     └── {rodada}-{local}/{sessao}/  # dados de uma sessão (FastF1)
         ├── meta.json
@@ -104,14 +104,16 @@ Cada item de `rounds`:
 {"schemaVersion": 1, "year": 2026, "rounds": [
   {"round": 1, "eventName": "Australian Grand Prix",
    "race": {"RUS": {"pos": 1, "grid": 1, "status": "Finished", "points": 25.0, "team": "Mercedes", "teamColor": "#00D7B6", "name": "George Russell", "number": "63"}, ...},
-   "quali": {"RUS": {"pos": 1, "q1": 79.507, "q2": 78.934, "q3": 78.518}, ...},
+   "quali": {"RUS": {"pos": 1, "q1": 79.507, "q2": 78.934, "q3": 78.518, "team": "Mercedes", "teamColor": "#00D7B6", "name": "George Russell", "number": "63"}, ...},
+   "sprint": {"RUS": {"pos": 2, "points": 7.0}, ...},
    "pace": {"RUS": 83.09, ...}}, ...]}
 ```
 
-- Uma entrada por rodada com corrida exportada, para a tela H2H comparar companheiros de equipe, dois pilotos ou duas equipes sem baixar dezenas de sessões (~100 KB por temporada).
-- `race` e `quali` vêm dos `results.json` da corrida e da classificação. `status` é o do FastF1 (`Finished`, `Lapped`, `Retired`, `Did not start`...). `grid` 0 = largou dos boxes. `team` e `teamColor` são os da rodada (pilotos que trocaram de equipe aparecem com a equipe de cada GP).
+- Uma entrada por rodada com classificação ou corrida exportada, para a tela H2H comparar companheiros de equipe, dois pilotos ou duas equipes sem baixar dezenas de sessões (~100 KB por temporada).
+- A rodada entra assim que a classificação do fim de semana é exportada: a tela já mostra o duelo de classificação no sábado. Até a corrida sair, `race` e `pace` ficam vazios (`{}`).
+- `race`, `quali` e `sprint` vêm dos `results.json` da corrida, da classificação e da sprint. `status` é o do FastF1 (`Finished`, `Lapped`, `Retired`, `Did not start`...). `grid` 0 = largou dos boxes. `team` e `teamColor` são os da rodada (pilotos que trocaram de equipe aparecem com a equipe de cada GP); na classificação servem para montar as duplas antes da corrida. `sprint` só existe nos fins de semana com sprint exportada.
 - `pace`: ritmo de corrida, mediana das voltas limpas em segundos. Saem a 1ª volta, voltas de entrada e saída dos boxes, voltas apagadas, voltas com bandeira (`trackStatus` diferente de `1`) e voltas 7% mais lentas que a mediana do piloto. Pilotos com menos de 10 voltas limpas ficam de fora.
-- Recriado a cada export (junto do `index.json`). Os pontos com sprint vêm do `standings.json` (`history`).
+- Recriado a cada export (junto do `index.json`), então sobe no mesmo commit da sessão, inclusive na publicação automática. Os pontos de cada rodada vêm do `standings.json` (`history`, com sprints) quando o Jolpica já fechou a rodada; antes disso, a tela soma `race.points` e `sprint.points`.
 
 ## Imagens (`web/public/drivers/`, `web/public/teams/`)
 

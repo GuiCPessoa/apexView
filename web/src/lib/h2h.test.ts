@@ -6,12 +6,14 @@ import {
   divergingTop,
   driverDuel,
   inkOn,
+  lastSeen,
   median,
   pairsOf,
   PARTNER,
   PARTNER_ALT,
   pointsByRound,
   qualiGap,
+  roundPoints,
   sideColors,
   teamDuel,
   teamKey,
@@ -198,5 +200,68 @@ describe('cores', () => {
     expect(divergingTop([0.05, 0.1, -0.08], 1.2)).toEqual({ top: 0.15, step: 0.05 })
     expect(divergingTop([3, -6, 2], 20, true)).toEqual({ top: 8, step: 2 })
     expect(divergingTop([], 1)).toEqual({ top: 1, step: 0.5 })
+  })
+})
+
+describe('fim de semana em andamento (só a classificação exportada)', () => {
+  const merc = { team: 'Mercedes', teamColor: '#00D7B6', name: null, number: null }
+  const LIVE: H2HFile = {
+    ...FILE,
+    rounds: [
+      ...FILE.rounds,
+      {
+        round: 3,
+        eventName: 'Japanese Grand Prix',
+        race: {},
+        quali: {
+          RUS: { pos: 1, q1: 90, q2: 89.5, q3: 89.0, ...merc },
+          ANT: { pos: 2, q1: 90.1, q2: 89.6, q3: 89.2, ...merc },
+          LEC: { pos: 3, q1: 90.3, q2: 89.8, q3: 89.4, team: 'Ferrari', teamColor: '#ED1131', name: null, number: null },
+        },
+        sprint: { ANT: { pos: 1, points: 8 }, RUS: { pos: 2, points: 7 } },
+        pace: {},
+      },
+    ],
+  }
+
+  it('a classificação do sábado já conta; a corrida fica pendente', () => {
+    const d = driverDuel(LIVE, 'ANT', 'RUS')
+    expect(d.rows.map((r) => [r.round, r.raced, r.q, r.r])).toEqual([
+      [1, true, 'a', 'b'],
+      [2, true, 'b', 'a'],
+      [3, false, 'b', null],
+    ])
+    const [q, r, p] = d.stats
+    expect([q.a, q.b, r.a, r.b]).toEqual([1, 2, 1, 1])
+    expect(d.rows[2].qgap).toEqual({ gap: 0.2, seg: 'Q3' })
+    expect([p.a, p.b]).toEqual([18 + 25 + 8, 25 + 12 + 7]) // pontos da sprint entram sem esperar o Jolpica
+    expect(d.stats.find((s) => s.key === 'Abandonos' || s.key === 'Retirements')?.a).toBe(0)
+  })
+
+  it('pontos da rodada: o campeonato quando já fechou, senão os resultados exportados', () => {
+    const live = LIVE.rounds[2]
+    expect(roundPoints(live, 'ANT')).toBe(8)
+    expect(roundPoints(live, 'ANT', { ANT: { 3: 9 } })).toBe(9)
+    expect(roundPoints(FILE.rounds[0], 'RUS')).toBe(25)
+    expect(roundPoints(live, 'VER')).toBe(0)
+  })
+
+  it('equipes e pilotos vêm da classificação antes da corrida', () => {
+    const t = teamDuel(LIVE, 'Mercedes', 'Ferrari')
+    expect(t.rows.map((r) => [r.round, r.raced, r.q, r.r])).toEqual([
+      [1, true, 'a', 'a'],
+      [2, true, null, 'a'], // a Ferrari não tem classificação na rodada 2 do exemplo
+      [3, false, 'a', null],
+    ])
+    expect(t.rows[2].ta.drivers.sort()).toEqual(['ANT', 'RUS'])
+    expect(t.rows[2].ta.both).toBe(false)
+    expect(lastSeen(LIVE).RUS.team).toBe('Mercedes')
+    expect(pairsOf(LIVE, 'Mercedes')[0].rounds).toBe(3)
+  })
+
+  it('arquivo antigo, sem equipe na classificação: rodada sem corrida não quebra nada', () => {
+    const OLD: H2HFile = { ...FILE, rounds: [...FILE.rounds, { round: 3, eventName: 'Japanese Grand Prix', race: {}, quali: { RUS: { pos: 1, q1: 90, q2: null, q3: null } }, pace: {} }] }
+    expect(driverDuel(OLD, 'ANT', 'RUS').rows.map((r) => r.round)).toEqual([1, 2])
+    expect(teamDuel(OLD, 'Mercedes', 'Ferrari').rows.map((r) => r.round)).toEqual([1, 2])
   })
 })

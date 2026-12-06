@@ -173,7 +173,8 @@ export interface Outlines {
   outlines: Record<string, [number, number][]> // chave: número da rodada
 }
 
-/** data/{ano}/h2h.json: corrida, classificação e ritmo de cada rodada (tela H2H). */
+/** data/{ano}/h2h.json: classificação, sprint, corrida e ritmo de cada rodada (tela H2H). A rodada
+ * entra assim que a classificação é exportada; `race` fica vazio até a corrida sair. */
 export interface H2HFile {
   schemaVersion: number
   year: number
@@ -183,10 +184,17 @@ export interface H2HFile {
 export interface H2HRound {
   round: number
   eventName: string
-  race: Record<string, H2HRace> // chave: sigla do piloto
+  race: Record<string, H2HRace> // chave: sigla do piloto; vazio antes da corrida
   quali: Record<string, H2HQuali>
+  /** só nos fins de semana com sprint exportada */
+  sprint?: Record<string, H2HSprint>
   /** ritmo de corrida: mediana das voltas limpas, em segundos */
   pace: Record<string, number>
+}
+
+export interface H2HSprint {
+  pos: number | null
+  points: number
 }
 
 export interface H2HRace {
@@ -205,6 +213,11 @@ export interface H2HQuali {
   q1: number | null
   q2: number | null
   q3: number | null
+  /** equipe e piloto na sessão (arquivos antigos não trazem) */
+  team?: string | null
+  teamColor?: string | null
+  name?: string | null
+  number?: string | null
 }
 
 /** data/{ano}/circuits.json: traçado geográfico de cada rodada (mapa do calendário). */

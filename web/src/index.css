@@ -7854,6 +7854,14 @@ main:has(> .calendar-page) {
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
+/* corrida do fim de semana em andamento, ainda não disputada */
+.h2h-cell.pending {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed #5a5a66;
+  outline-offset: -1px;
+}
+
 .h2h-cell.dnf::after {
   content: '×';
   position: absolute;

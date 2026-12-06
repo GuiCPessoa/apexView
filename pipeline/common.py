@@ -213,14 +213,31 @@ def race_pace(laps: list[dict]) -> dict[str, float]:
     return pace
 
 
-def h2h_round(race_dir: Path, quali_dir: Path | None) -> dict:
-    """Uma rodada do h2h.json: resultado da corrida, da classificação e o ritmo de corrida."""
-    meta = json.loads((race_dir / "meta.json").read_text())
-    race = json.loads((race_dir / "results.json").read_text())
-    quali = json.loads((quali_dir / "results.json").read_text()) if quali_dir and (quali_dir / "results.json").exists() else []
-    laps_path = race_dir / "laps.json"
-    pace = race_pace(json.loads(laps_path.read_text())) if laps_path.exists() else {}
-    return {
+def _session_results(sessions: dict[str, Path], code: str) -> list[dict] | None:
+    path = sessions.get(code)
+    if path is None or not (path / "results.json").exists():
+        return None
+    return json.loads((path / "results.json").read_text())
+
+
+def _entrant(r: dict) -> dict:
+    """Equipe, cor, nome e número do piloto naquela sessão."""
+    return {"team": r.get("team"), "teamColor": r.get("teamColor"), "name": r.get("fullName"), "number": r.get("number")}
+
+
+def h2h_round(sessions: dict[str, Path]) -> dict | None:
+    """Uma rodada do h2h.json: resultado da corrida, da classificação, da sprint e o ritmo de corrida.
+    A rodada entra assim que a classificação (ou a corrida) é exportada, para a tela H2H mostrar o
+    fim de semana em andamento; `race` fica vazio até a corrida sair. None: nada disso exportado."""
+    race = _session_results(sessions, "R")
+    quali = _session_results(sessions, "Q")
+    if race is None and quali is None:
+        return None
+    sprint = _session_results(sessions, "S")
+    meta = json.loads((sessions["R" if race is not None else "Q"] / "meta.json").read_text())
+    laps_path = sessions["R"] / "laps.json" if race is not None else None
+    pace = race_pace(json.loads(laps_path.read_text())) if laps_path and laps_path.exists() else {}
+    out = {
         "round": meta["round"],
         "eventName": meta["eventName"],
         "race": {
@@ -229,28 +246,32 @@ def h2h_round(race_dir: Path, quali_dir: Path | None) -> dict:
                 "grid": r.get("gridPosition"),
                 "status": r.get("status"),
                 "points": r.get("points") or 0,
-                "team": r.get("team"),
-                "teamColor": r.get("teamColor"),
-                "name": r.get("fullName"),
-                "number": r.get("number"),
+                **_entrant(r),
             }
-            for r in race
+            for r in race or []
         },
-        "quali": {q["driver"]: {"pos": q.get("position"), "q1": q.get("q1"), "q2": q.get("q2"), "q3": q.get("q3")} for q in quali},
+        "quali": {
+            q["driver"]: {"pos": q.get("position"), "q1": q.get("q1"), "q2": q.get("q2"), "q3": q.get("q3"), **_entrant(q)}
+            for q in quali or []
+        },
         "pace": pace,
     }
+    if sprint is not None:
+        out["sprint"] = {s["driver"]: {"pos": s.get("position"), "points": s.get("points") or 0} for s in sprint}
+    return out
 
 
 def update_h2h(data_dir: Path = DATA_DIR) -> None:
-    """Recria data/{ano}/h2h.json (tela H2H): para cada rodada com corrida exportada, as posições
-    da corrida e da classificação e o ritmo de corrida de cada piloto. Um arquivo só, para o site
-    não baixar dezenas de sessões."""
+    """Recria data/{ano}/h2h.json (tela H2H): para cada rodada com classificação ou corrida
+    exportada, as posições da classificação, da sprint e da corrida, os pontos e o ritmo de corrida
+    de cada piloto. Recriado a cada exportação, então sobe no mesmo commit da sessão. Um arquivo só,
+    para o site não baixar dezenas de sessões."""
     by_year: dict[int, dict[int, dict[str, Path]]] = {}
     for meta_path in data_dir.glob("*/*/*/meta.json"):
         meta = json.loads(meta_path.read_text())
         by_year.setdefault(meta["year"], {}).setdefault(meta["round"], {})[meta["session"]] = meta_path.parent
     for year, rounds in by_year.items():
-        out = [h2h_round(s["R"], s.get("Q")) for _, s in sorted(rounds.items()) if "R" in s and (s["R"] / "results.json").exists()]
+        out = [r for r in (h2h_round(s) for _, s in sorted(rounds.items())) if r is not None]
         if not out:
             continue
         write_json(data_dir / str(year) / "h2h.json", {"schemaVersion": SCHEMA_VERSION, "year": year, "rounds": out})

@@ -116,15 +116,30 @@ def test_update_h2h_junta_corrida_classificacao_e_ritmo(tmp_path):
     ]))
     (race / "laps.json").write_text(json.dumps([lap("RUS", n, 80.0) for n in range(2, 14)]))
     (race.with_name("Q") / "results.json").write_text(json.dumps([{"driver": "RUS", "position": 1, "q1": 79.5, "q2": 78.9, "q3": 78.5}]))
-    # rodada sem corrida exportada fica de fora
-    q2 = tmp_path / "2026" / "02-shanghai" / "Q"
-    q2.mkdir(parents=True)
-    (q2 / "meta.json").write_text(json.dumps({"year": 2026, "round": 2, "eventName": "Chinese Grand Prix", "session": "Q", "sessionName": "Qualifying"}))
+    # fim de semana em andamento: só a classificação (e a sprint) exportadas já entram, sem corrida
+    for code in ("Q", "S"):
+        d = tmp_path / "2026" / "02-shanghai" / code
+        d.mkdir(parents=True)
+        (d / "meta.json").write_text(json.dumps({"year": 2026, "round": 2, "eventName": "Chinese Grand Prix", "session": code, "sessionName": code}))
+    (tmp_path / "2026" / "02-shanghai" / "Q" / "results.json").write_text(json.dumps([
+        {"driver": "ANT", "position": 1, "q1": 92.1, "q2": 91.5, "q3": 90.9, "team": "Mercedes", "teamColor": "#00D7B6", "fullName": "Kimi Antonelli", "number": "12"},
+    ]))
+    (tmp_path / "2026" / "02-shanghai" / "S" / "results.json").write_text(json.dumps([{"driver": "ANT", "position": 3, "points": 6.0}]))
+    # rodada só com treino livre fica de fora
+    fp = tmp_path / "2026" / "03-suzuka" / "FP1"
+    fp.mkdir(parents=True)
+    (fp / "meta.json").write_text(json.dumps({"year": 2026, "round": 3, "eventName": "Japanese Grand Prix", "session": "FP1", "sessionName": "FP1"}))
 
     update_h2h(tmp_path)
     data = json.loads((tmp_path / "2026" / "h2h.json").read_text())
-    assert [r["round"] for r in data["rounds"]] == [1]
+    assert [r["round"] for r in data["rounds"]] == [1, 2]
     r = data["rounds"][0]
     assert r["race"]["ANT"] == {"pos": 2, "grid": 2, "status": "Retired", "points": 0, "team": "Mercedes", "teamColor": "#00D7B6", "name": "Kimi Antonelli", "number": "12"}
-    assert r["quali"] == {"RUS": {"pos": 1, "q1": 79.5, "q2": 78.9, "q3": 78.5}}
+    assert r["quali"] == {"RUS": {"pos": 1, "q1": 79.5, "q2": 78.9, "q3": 78.5, "team": None, "teamColor": None, "name": None, "number": None}}
     assert r["pace"] == {"RUS": 80.0}
+    assert "sprint" not in r
+    weekend = data["rounds"][1]
+    assert weekend["eventName"] == "Chinese Grand Prix"
+    assert weekend["race"] == {} and weekend["pace"] == {}
+    assert weekend["quali"]["ANT"] == {"pos": 1, "q1": 92.1, "q2": 91.5, "q3": 90.9, "team": "Mercedes", "teamColor": "#00D7B6", "name": "Kimi Antonelli", "number": "12"}
+    assert weekend["sprint"] == {"ANT": {"pos": 3, "points": 6.0}}

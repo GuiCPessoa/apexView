@@ -11,6 +11,7 @@ import {
   lastSeen,
   pairsOf,
   pointsByRound,
+  raced,
   sideColors,
   teamCode,
   teamColors,
@@ -288,7 +289,11 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
     )
   }
 
-  const afterRound = standings?.afterRound ?? h2h.rounds[h2h.rounds.length - 1].round
+  // a última corrida exportada (o campeonato do Jolpica pode fechar a rodada horas depois)
+  const lastRaced = [...h2h.rounds].reverse().find(raced)
+  const afterRound = Math.max(standings?.afterRound ?? 0, lastRaced?.round ?? 0)
+  const weekend = h2h.rounds[h2h.rounds.length - 1]
+  const inProgress = weekend && !raced(weekend) ? short(weekend.eventName) : null
   return (
     <section className="h2h-page">
       <div className="hero">
@@ -298,6 +303,7 @@ export default function H2HView({ index, mode, pick }: { index: DataIndex; mode:
               {t('Temporada', 'Season')} {year} ·{' '}
             </span>
             {t(`após ${afterRound} rodadas`, `after ${afterRound} rounds`)}
+            {inProgress && <span className="muted"> · {t(`com a classificação de ${inProgress}`, `plus ${inProgress} qualifying`)}</span>}
           </span>
           <h1>Head to head</h1>
           <p>
@@ -733,8 +739,9 @@ function DeltaTile(p: { label: string; v: number | null; n: number; A: string; B
 
 function Strip(props: DetailProps & { tip: Tip }) {
   const { A, B, tip } = props
-  const rows = props.duel.rows as { round: number; eventName: string; q: Side | null; r: Side | null }[]
+  const rows = props.duel.rows as { round: number; eventName: string; raced: boolean; q: Side | null; r: Side | null }[]
   const info = (i: number, k: 'q' | 'r'): ReactNode => {
+    if (k === 'r' && !rows[i].raced) return <Row l={t('corrida ainda não disputada', 'race not run yet')} v="" />
     if (props.kind === 'drivers') {
       const x = props.duel.rows[i]
       if (k === 'q')
@@ -749,8 +756,8 @@ function Strip(props: DetailProps & { tip: Tip }) {
         )
       return (
         <>
-          <Row l={A} v={x.dnfA ? t('abandonou', 'retired') : ord(x.ra.pos)} />
-          <Row l={B} v={x.dnfB ? t('abandonou', 'retired') : ord(x.rb.pos)} />
+          <Row l={A} v={x.dnfA ? t('abandonou', 'retired') : ord(x.ra?.pos ?? '–')} />
+          <Row l={B} v={x.dnfB ? t('abandonou', 'retired') : ord(x.rb?.pos ?? '–')} />
         </>
       )
     }
@@ -772,7 +779,7 @@ function Strip(props: DetailProps & { tip: Tip }) {
     return (
       <span
         key={`${k}${x.round}`}
-        className={`h2h-cell ${w ?? 'none'} ${k === 'r' && w && loserDnf(i) ? 'dnf' : ''}`}
+        className={`h2h-cell ${w ?? 'none'} ${k === 'r' && !x.raced ? 'pending' : ''} ${k === 'r' && w && loserDnf(i) ? 'dnf' : ''}`}
         onMouseMove={(e) => tip.show(e, `R${x.round} · ${short(x.eventName)} · ${k === 'q' ? qLabel : rLabel}`, info(i, k))}
         onMouseLeave={tip.hide}
       />
@@ -827,7 +834,13 @@ function RoundsTable(props: DetailProps) {
                     {x.qgap && <span className="muted"> ({signed(x.qgap.gap)} {x.qgap.seg})</span>}
                   </td>
                   <td className={x.r === 'a' ? 'w' : undefined}>
-                    {x.dnfA ? t('Aband.', 'DNF') : ord(x.ra.pos)} × {x.dnfB ? t('Aband.', 'DNF') : ord(x.rb.pos)}
+                    {x.raced ? (
+                      <>
+                        {x.dnfA ? t('Aband.', 'DNF') : ord(x.ra?.pos ?? '–')} × {x.dnfB ? t('Aband.', 'DNF') : ord(x.rb?.pos ?? '–')}
+                      </>
+                    ) : (
+                      <span className="muted">{t('a disputar', 'to be run')}</span>
+                    )}
                   </td>
                   <td>{signed(x.pace)}</td>
                   <td>
@@ -845,7 +858,7 @@ function RoundsTable(props: DetailProps) {
                     {ord(x.ta.bestQ ?? '–')} × {ord(x.tb.bestQ ?? '–')}
                   </td>
                   <td className={x.r === 'a' ? 'w' : undefined}>
-                    {ord(x.ta.bestR ?? '–')} × {ord(x.tb.bestR ?? '–')}
+                    {x.raced ? `${ord(x.ta.bestR ?? '–')} × ${ord(x.tb.bestR ?? '–')}` : <span className="muted">{t('a disputar', 'to be run')}</span>}
                   </td>
                   <td>{signed(x.pace)}</td>
                   <td>

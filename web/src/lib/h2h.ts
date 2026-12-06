@@ -88,11 +88,26 @@ export interface DriverInfo {
   number: string | null
 }
 
-/** Equipe, cor, nome e número de cada piloto na última rodada em que correu. */
+type Entrant = Pick<H2HRace, 'team' | 'teamColor' | 'name' | 'number'>
+
+/** Quem disputou a rodada, com equipe, cor, nome e número: da corrida ou, no fim de semana em
+ * andamento (ainda sem corrida), da classificação. */
+export function entrants(r: H2HRound): Record<string, Entrant> {
+  const out: Record<string, Entrant> = {}
+  for (const [d, q] of Object.entries(r.quali))
+    if (q.team) out[d] = { team: q.team, teamColor: q.teamColor ?? null, name: q.name ?? null, number: q.number ?? null }
+  for (const [d, x] of Object.entries(r.race)) out[d] = x
+  return out
+}
+
+/** A corrida da rodada já foi exportada. */
+export const raced = (r: H2HRound) => Object.keys(r.race).length > 0
+
+/** Equipe, cor, nome e número de cada piloto na última rodada em que apareceu. */
 export function lastSeen(file: H2HFile): Record<string, DriverInfo> {
   const out: Record<string, DriverInfo> = {}
   for (const r of file.rounds)
-    for (const [d, x] of Object.entries(r.race))
+    for (const [d, x] of Object.entries(entrants(r)))
       out[d] = { team: x.team ?? '?', color: x.teamColor ?? '#8b8b97', name: x.name ?? d, number: x.number }
   return out
 }
@@ -100,13 +115,13 @@ export function lastSeen(file: H2HFile): Record<string, DriverInfo> {
 /** Cor de cada equipe (a da última rodada). */
 export function teamColors(file: H2HFile): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const r of file.rounds) for (const x of Object.values(r.race)) if (x.team && x.teamColor) out[x.team] = x.teamColor
+  for (const r of file.rounds) for (const x of Object.values(entrants(r))) if (x.team && x.teamColor) out[x.team] = x.teamColor
   return out
 }
 
 /** Equipes da temporada, na ordem do campeonato de construtores (as sem posição vão para o fim). */
 export function teamsInOrder(file: H2HFile, constructors: ConstructorStanding[] = []): string[] {
-  const teams = [...new Set(file.rounds.flatMap((r) => Object.values(r.race).map((x) => x.team).filter((t): t is string => !!t)))]
+  const teams = [...new Set(file.rounds.flatMap((r) => Object.values(entrants(r)).map((x) => x.team).filter((t): t is string => !!t)))]
   const pos = new Map(constructors.map((c) => [constructorKey(c), c.position ?? 99]))
   return teams.sort((x, y) => (pos.get(teamKey(x)) ?? 99) - (pos.get(teamKey(y)) ?? 99) || x.localeCompare(y))
 }
@@ -114,7 +129,10 @@ export function teamsInOrder(file: H2HFile, constructors: ConstructorStanding[] 
 export const constructorOf = (team: string, constructors: ConstructorStanding[] = []) =>
   constructors.find((c) => constructorKey(c) === teamKey(team)) ?? null
 
-const driversOf = (r: H2HRound, team: string) => Object.keys(r.race).filter((d) => r.race[d].team === team)
+const driversOf = (r: H2HRound, team: string) => {
+  const all = entrants(r)
+  return Object.keys(all).filter((d) => all[d].team === team)
+}
 
 export interface Pair {
   a: string
@@ -153,6 +171,12 @@ export function pointsByRound(standings: Standings | null): Record<string, Recor
   return out
 }
 
+/** Pontos do piloto na rodada (corrida + sprint): os do campeonato quando o Jolpica já fechou a
+ * rodada; antes disso, os dos resultados exportados (que sobem junto com a sessão). */
+export function roundPoints(r: H2HRound, driver: string, pts: Record<string, Record<number, number>> = {}): number {
+  return pts[driver]?.[r.round] ?? (r.race[driver]?.points ?? 0) + (r.sprint?.[driver]?.points ?? 0)
+}
+
 // ---------- confronto entre pilotos ----------
 
 export interface QualiGap {
@@ -174,8 +198,10 @@ export function qualiGap(qa: H2HQuali, qb: H2HQuali): QualiGap | null {
 export interface DriverRow {
   round: number
   eventName: string
-  ra: H2HRace
-  rb: H2HRace
+  /** a corrida já aconteceu (no fim de semana em andamento, só a classificação conta) */
+  raced: boolean
+  ra: H2HRace | null
+  rb: H2HRace | null
   qa: H2HQuali | null
   qb: H2HQuali | null
   /** quem largou na frente / terminou na frente */
@@ -220,39 +246,44 @@ const diff = (x: number | undefined, y: number | undefined) => (x != null && y !
 export function driverDuel(file: H2HFile, a: string, b: string, pts: Record<string, Record<number, number>> = {}): DriverDuel {
   const rows: DriverRow[] = []
   for (const r of file.rounds) {
-    const ra = r.race[a]
-    const rb = r.race[b]
-    if (!ra || !rb) continue
+    const ra = r.race[a] ?? null
+    const rb = r.race[b] ?? null
     const qa = r.quali[a] ?? null
     const qb = r.quali[b] ?? null
+    const both = !!(ra && rb)
+    // sem corrida ainda, a rodada entra se os dois disputaram a classificação
+    if (!both && (raced(r) || !qa || !qb)) continue
     rows.push({
       round: r.round,
       eventName: r.eventName,
+      raced: both,
       ra,
       rb,
       qa,
       qb,
       q: qa && qb ? ahead(qa.pos, qb.pos) : null,
-      r: ahead(ra.pos, rb.pos),
+      r: ra && rb ? ahead(ra.pos, rb.pos) : null,
       qgap: qa && qb ? qualiGap(qa, qb) : null,
-      dnfA: isDnf(ra.status),
-      dnfB: isDnf(rb.status),
+      dnfA: !!ra && isDnf(ra.status),
+      dnfB: !!rb && isDnf(rb.status),
       pace: diff(r.pace[a], r.pace[b]),
-      ptsA: pts[a]?.[r.round] ?? ra.points,
-      ptsB: pts[b]?.[r.round] ?? rb.points,
+      ptsA: roundPoints(r, a, pts),
+      ptsB: roundPoints(r, b, pts),
     })
   }
   const count = (f: (x: DriverRow) => boolean) => rows.filter(f).length
   const sum = (f: (x: DriverRow) => number) => rows.reduce((t, x) => t + f(x), 0)
-  const finishes = (s: Side) => rows.filter((x) => !(s === 'a' ? x.dnfA : x.dnfB)).map((x) => (s === 'a' ? x.ra : x.rb).pos).filter((p): p is number => p != null)
+  const racedRows = rows.filter((x) => x.raced)
+  const finishes = (s: Side) =>
+    racedRows.filter((x) => !(s === 'a' ? x.dnfA : x.dnfB)).map((x) => (s === 'a' ? x.ra : x.rb)?.pos).filter((p): p is number => p != null)
   const grids = (s: Side) => rows.map((x) => (s === 'a' ? x.qa : x.qb)?.pos).filter((p): p is number => p != null)
   const gained = (s: Side) =>
-    rows
+    racedRows
       .filter((x) => !(s === 'a' ? x.dnfA : x.dnfB))
       .map((x) => (s === 'a' ? x.ra : x.rb))
-      .filter((y) => y.grid != null && y.grid > 0 && y.pos != null)
+      .filter((y): y is H2HRace => y != null && y.grid != null && y.grid > 0 && y.pos != null)
       .map((y) => y.grid! - y.pos!)
-  const finished = (y: H2HRace) => !isDnf(y.status)
+  const finished = (y: H2HRace | null): y is H2HRace => y != null && !isDnf(y.status)
   const gaps = rows.map((x) => x.qgap?.gap).filter((g): g is number => g != null)
   const paces = rows.map((x) => x.pace).filter((p): p is number => p != null)
   return {
@@ -261,8 +292,8 @@ export function driverDuel(file: H2HFile, a: string, b: string, pts: Record<stri
       { key: t('Classificação', 'Qualifying'), sub: t('quem largou na frente', 'who started ahead'), a: count((x) => x.q === 'a'), b: count((x) => x.q === 'b') },
       { key: t('Corrida', 'Race'), sub: t('quem terminou na frente', 'who finished ahead'), a: count((x) => x.r === 'a'), b: count((x) => x.r === 'b') },
       { key: t('Pontos', 'Points'), sub: t('com sprints', 'incl. sprints'), a: sum((x) => x.ptsA), b: sum((x) => x.ptsB) },
-      { key: t('Vitórias', 'Wins'), a: count((x) => x.ra.pos === 1 && finished(x.ra)), b: count((x) => x.rb.pos === 1 && finished(x.rb)) },
-      { key: t('Pódios', 'Podiums'), a: count((x) => (x.ra.pos ?? 99) <= 3 && finished(x.ra)), b: count((x) => (x.rb.pos ?? 99) <= 3 && finished(x.rb)) },
+      { key: t('Vitórias', 'Wins'), a: count((x) => finished(x.ra) && x.ra.pos === 1), b: count((x) => finished(x.rb) && x.rb.pos === 1) },
+      { key: t('Pódios', 'Podiums'), a: count((x) => finished(x.ra) && (x.ra.pos ?? 99) <= 3), b: count((x) => finished(x.rb) && (x.rb.pos ?? 99) <= 3) },
       { key: 'Poles', a: count((x) => x.qa?.pos === 1), b: count((x) => x.qb?.pos === 1) },
       { key: t('Posição média no grid', 'Average grid position'), a: mean(grids('a')), b: mean(grids('b')), lower: true, format: 'dec1' },
       { key: t('Chegada média', 'Average finish'), sub: t('sem abandonos', 'excl. retirements'), a: mean(finishes('a')), b: mean(finishes('b')), lower: true, format: 'dec1' },
@@ -280,6 +311,8 @@ export function driverDuel(file: H2HFile, a: string, b: string, pts: Record<stri
 
 export interface TeamRound {
   drivers: string[]
+  /** a corrida já aconteceu */
+  raced: boolean
   bestQ: number | null
   bestR: number | null
   points: number
@@ -297,17 +330,19 @@ export function teamRound(r: H2HRound, team: string, pts: Record<string, Record<
   const ds = driversOf(r, team)
   if (!ds.length) return null
   const qs = ds.map((d) => r.quali[d]?.pos).filter((p): p is number => p != null)
-  const rs = ds.map((d) => r.race[d].pos).filter((p): p is number => p != null)
+  const rs = ds.map((d) => r.race[d]?.pos).filter((p): p is number => p != null)
   const paces = ds.map((d) => r.pace[d]).filter((p): p is number => p != null)
+  const finished = (d: string) => !!r.race[d] && !isDnf(r.race[d].status)
   return {
     drivers: ds,
+    raced: raced(r),
     bestQ: qs.length ? Math.min(...qs) : null,
     bestR: rs.length ? Math.min(...rs) : null,
-    points: ds.reduce((t, d) => t + (pts[d]?.[r.round] ?? r.race[d].points), 0),
-    both: ds.length >= 2 && ds.every((d) => r.race[d].points > 0),
-    dnf: ds.filter((d) => isDnf(r.race[d].status)).length,
-    podiums: ds.filter((d) => (r.race[d].pos ?? 99) <= 3 && !isDnf(r.race[d].status)).length,
-    win: ds.some((d) => r.race[d].pos === 1 && !isDnf(r.race[d].status)),
+    points: ds.reduce((t, d) => t + roundPoints(r, d, pts), 0),
+    both: raced(r) && ds.length >= 2 && ds.every((d) => (r.race[d]?.points ?? 0) > 0),
+    dnf: ds.filter((d) => r.race[d] && isDnf(r.race[d].status)).length,
+    podiums: ds.filter((d) => finished(d) && (r.race[d].pos ?? 99) <= 3).length,
+    win: ds.some((d) => finished(d) && r.race[d].pos === 1),
     pole: ds.some((d) => r.quali[d]?.pos === 1),
     pace: paces.length ? Math.min(...paces) : null,
   }
@@ -316,6 +351,8 @@ export function teamRound(r: H2HRound, team: string, pts: Record<string, Record<
 export interface TeamRow {
   round: number
   eventName: string
+  /** a corrida já aconteceu */
+  raced: boolean
   ta: TeamRound
   tb: TeamRound
   q: Side | null
@@ -344,6 +381,7 @@ export function teamDuel(file: H2HFile, A: string, B: string, pts: Record<string
     rows.push({
       round: r.round,
       eventName: r.eventName,
+      raced: ta.raced,
       ta,
       tb,
       q: ta.bestQ != null && tb.bestQ != null ? ahead(ta.bestQ, tb.bestQ) : null,
