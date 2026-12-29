@@ -63,7 +63,7 @@ function Drivers({ file, driver }: { file: DriversFile; driver: string | null })
           />
         </label>
       </div>
-      <div className="gd-chips" role="group" aria-label={t('Ordenar pilotos', 'Sort drivers')}>
+      <div className="gd-chips gd-chips-wrap" role="group" aria-label={t('Ordenar pilotos', 'Sort drivers')}>
         {DRIVER_SORTS.map((s) => (
           <button key={s.id} type="button" className={s.id === sort ? 'on' : undefined} aria-pressed={s.id === sort} onClick={() => setSort(s.id)}>
             {s.label}

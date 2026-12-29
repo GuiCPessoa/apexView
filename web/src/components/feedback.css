@@ -157,5 +157,7 @@
   .feedback-fab {
     left: 12px;
     bottom: 12px;
+    padding: 8px 14px;
+    font-size: 13px;
   }
 }

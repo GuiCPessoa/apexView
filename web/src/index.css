@@ -33,9 +33,10 @@ body {
 }
 
 main {
+  --page-pad: 20px;
   max-width: 1480px;
   margin: 0 auto;
-  padding: 20px 20px 48px;
+  padding: 20px var(--page-pad) 48px;
 }
 
 /* Barra superior fixa */
@@ -1463,7 +1464,9 @@ table.compact .team-bar {
 
 @media (max-width: 640px) {
   main {
-    padding: 14px 12px 40px;
+    --page-pad: 12px;
+    /* espaço embaixo para o último card não ficar sob os botões flutuantes */
+    padding: 14px var(--page-pad) 76px;
   }
 
   .top-inner {
@@ -4745,7 +4748,8 @@ select.ms-add {
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 14px;
+  /* 16px: o Safari do iPhone dá zoom ao focar um campo com fonte menor */
+  font-size: 16px;
   color: var(--text);
   background: none;
   border: 0;
@@ -5739,14 +5743,22 @@ html.tm-lock body {
 
   .gd-chips {
     flex-wrap: nowrap;
-    margin: 12px -20px 14px;
-    padding: 0 20px;
+    margin: 12px calc(-1 * var(--page-pad)) 14px;
+    padding: 0 var(--page-pad);
     overflow-x: auto;
     scrollbar-width: none;
   }
 
   .gd-chips button {
     flex: none;
+  }
+
+  /* grupo que precisa aparecer inteiro (ordenação de pilotos): quebra em linhas */
+  .gd-chips.gd-chips-wrap {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin: 12px 0 14px;
+    padding: 0;
   }
 
   .gd-cards {
@@ -8796,5 +8808,7 @@ main:has(> .calendar-page) {
   .support-fab {
     right: 12px;
     bottom: 12px;
+    padding: 8px 14px;
+    font-size: 13px;
   }
 }
