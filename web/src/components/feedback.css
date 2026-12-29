@@ -153,10 +153,11 @@
   color: var(--muted);
 }
 
+/* longe das quinas arredondadas do iPhone (raio de cerca de 55px) e acima da barra de início */
 @media (max-width: 600px) {
   .feedback-fab {
-    left: 12px;
-    bottom: 12px;
+    left: 24px;
+    bottom: 28px;
     padding: 8px 14px;
     font-size: 13px;
   }
