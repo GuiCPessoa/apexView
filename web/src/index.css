@@ -8765,3 +8765,36 @@ main:has(> .calendar-page) {
   font-weight: 700;
   color: var(--text);
 }
+
+/* Botão flutuante na parte de baixo: leva à página Apoiar (some nela mesma) */
+.support-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.support-fab:hover {
+  filter: brightness(1.08);
+}
+
+.support-fab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .support-fab {
+    right: 12px;
+    bottom: 12px;
+  }
+}

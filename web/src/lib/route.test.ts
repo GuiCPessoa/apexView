@@ -41,6 +41,13 @@ describe('Guia e links com foco', () => {
   })
 })
 
+describe('página Apoiar', () => {
+  it('lê e escreve a rota', () => {
+    expect(parseRoute('#/apoiar')).toEqual({ view: 'support' })
+    expect(routeHref({ view: 'support' })).toBe('#/apoiar')
+  })
+})
+
 describe('parseRoute / routeHref', () => {
   it('lê e monta a rota de uma sessão', () => {
     const route = parseRoute('#/sessao/2026/monaco/Q/telemetria')

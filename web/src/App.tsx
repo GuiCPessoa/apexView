@@ -16,6 +16,7 @@ const views = {
   drivers: () => import('./views/DriversView'),
   h2h: () => import('./views/H2HView'),
   bolao: () => import('./views/BolaoView'),
+  support: () => import('./views/SupportView'),
 }
 const StandingsView = lazy(views.standings)
 const CalendarView = lazy(views.calendar)
@@ -25,6 +26,7 @@ const GuideView = lazy(views.guide)
 const DriversView = lazy(views.drivers)
 const H2HView = lazy(views.h2h)
 const BolaoView = lazy(views.bolao)
+const SupportView = lazy(views.support)
 
 /** Com o navegador ocioso, baixa as outras telas para a troca de aba ser imediata. */
 function usePreloadViews() {
@@ -172,6 +174,7 @@ function AppBody() {
           {index && route.view === 'drivers' && <DriversView index={index} driver={route.driver} />}
           {index && route.view === 'h2h' && <H2HView index={index} mode={route.mode} pick={route.pick} />}
           {route.view === 'bolao' && <BolaoView tab={route.tab} />}
+          {route.view === 'support' && <SupportView />}
         </Suspense>
         {index && (route.view === 'standings' || route.view === 'calendar') && !year && (
           <p className="notice">
@@ -180,6 +183,11 @@ function AppBody() {
           </p>
         )}
       </main>
+      {route.view !== 'support' && (
+        <a className="support-fab" href={routeHref({ view: 'support' })}>
+          {t('Apoie o criador', 'Support the creator')}
+        </a>
+      )}
       <GuideHost />
     </>
   )
