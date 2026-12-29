@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Regras do Firestore do Bolão (projeto Firebase "apexView", plano gratuito Spark).
+// Regras do Firestore do Bolão e do feedback do site (projeto Firebase "apexView", plano gratuito Spark).
 // Tudo o que não está liberado aqui é proibido. A pontuação, os horários de fechamento
 // dos palpites (races) e os resultados são gravados só pelo GitHub Actions, com a conta
 // de serviço, que não passa por estas regras.
@@ -85,6 +85,24 @@ service cloud.firestore {
           && teamOrEmpty(request.resource.data.team)
           && request.resource.data.updatedAt == request.time;
       }
+    }
+
+    // Feedback do site (bug, sugestão ou outro): qualquer visitante envia, sem login.
+    // Ninguém lê, altera ou apaga pelo site; a leitura é pelo console do Firebase.
+    // Os limites precisam bater com os de web/src/lib/feedback.ts.
+    match /feedback/{id} {
+      allow create: if onlyKeys(['kind', 'message', 'contact', 'page', 'lang', 'createdAt'])
+        && request.resource.data.keys().hasAll(['kind', 'message', 'contact', 'page', 'lang', 'createdAt'])
+        && request.resource.data.kind in ['bug', 'idea', 'other']
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 5
+        && request.resource.data.message.size() <= 1000
+        && request.resource.data.contact is string
+        && request.resource.data.contact.size() <= 120
+        && request.resource.data.page is string
+        && request.resource.data.page.size() <= 200
+        && request.resource.data.lang in ['pt', 'en']
+        && request.resource.data.createdAt == request.time;
     }
 
     // Pontos, ranking e capacetes: leitura pública, gravação só pelo GitHub Actions.

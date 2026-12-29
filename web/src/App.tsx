@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import logoIcon from './assets/logo-icon.png'
+import FeedbackButton from './components/FeedbackButton'
 import GuideHost from './guide/GuideHost'
 import { loadIndex } from './lib/data'
 import { LANGS, setLang, t, useLang } from './lib/i18n'
@@ -188,6 +189,7 @@ function AppBody() {
           {t('Apoie o criador', 'Support the creator')}
         </a>
       )}
+      <FeedbackButton />
       <GuideHost />
     </>
   )
