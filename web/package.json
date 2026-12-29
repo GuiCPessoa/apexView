@@ -18,12 +18,14 @@
     "@fontsource/titillium-web": "^5.3.0",
     "maplibre-gl": "6.17.0",
     "modern-screenshot": "^4.7.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",

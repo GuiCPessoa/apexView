@@ -14,6 +14,8 @@ export type Route =
   | { view: 'h2h'; mode: H2HMode; pick: string | null }
   /** Bolão: aba aberta (palpite é o início). */
   | { view: 'bolao'; tab: BolaoTab }
+  /** Apoiar: página para ajudar o projeto (Pix e Ko-fi). Fica fora do topo, no rodapé. */
+  | { view: 'support' }
 
 export type BolaoTab = 'palpite' | 'ranking' | 'resultados' | 'campeoes' | 'carreira'
 export const BOLAO_TABS: BolaoTab[] = ['palpite', 'ranking', 'resultados', 'campeoes', 'carreira']
@@ -75,6 +77,8 @@ export function parseRoute(hash: string): Route {
       return { view: 'bolao', tab: BOLAO_TABS.find((x) => x === rest[0]) ?? 'palpite' }
     case 'guia':
       return { view: 'guide', topic: rest[0] && /^[a-z0-9-]+$/.test(rest[0]) ? rest[0] : null }
+    case 'apoiar':
+      return { view: 'support' }
     default:
       return { view: 'standings', year }
   }
@@ -89,6 +93,8 @@ export function routeHref(route: Route): string {
       return `#/calendario${route.year ? `/${route.year}` : ''}`
     case 'live':
       return '#/ao-vivo'
+    case 'support':
+      return '#/apoiar'
     case 'session': {
       const tab = route.path && route.tab && route.tab !== 'results' ? `/${TAB_SLUG[route.tab]}` : ''
       const focus = route.path && route.focus?.length ? `?foco=${route.focus.join(',')}` : ''
