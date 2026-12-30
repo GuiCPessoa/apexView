@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import logoIcon from './assets/logo-icon.png'
+import AppTip from './components/AppTip'
 import FeedbackButton from './components/FeedbackButton'
 import GuideHost from './guide/GuideHost'
 import { loadIndex } from './lib/data'
@@ -190,6 +191,7 @@ function AppBody() {
         </a>
       )}
       <FeedbackButton />
+      <AppTip />
       <GuideHost />
     </>
   )
