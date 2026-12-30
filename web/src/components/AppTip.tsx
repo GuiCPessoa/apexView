@@ -50,7 +50,11 @@ export default function AppTip() {
     } catch {
       // sem armazenamento, o popup ainda pode aparecer nesta visita
     }
-    if (result.show) dialog.current?.showModal()
+    if (result.show) {
+      dialog.current?.showModal()
+      // foco na janela, e não no "✕": o leitor de tela lê o título e o botão não abre com contorno
+      dialog.current?.focus()
+    }
   }, [])
 
   const close = () => dialog.current?.close()
@@ -88,7 +92,7 @@ export default function AppTip() {
           ]
 
   return (
-    <dialog ref={dialog} className="app-tip" aria-labelledby="app-tip-title">
+    <dialog ref={dialog} className="app-tip" tabIndex={-1} aria-labelledby="app-tip-title">
       <div className="app-tip-box">
         <div className="app-tip-head">
           <img src="/apple-touch-icon.png" alt="" width="44" height="44" />
@@ -103,6 +107,9 @@ export default function AppTip() {
             'Add the site to your home screen and open it without the browser bar.',
           )}
         </p>
+        {platform !== 'other' && (
+          <p className="app-tip-platform">{platform === 'ios' ? 'iPhone (Safari)' : 'Android (Chrome)'}</p>
+        )}
         <ol className="app-tip-steps">
           {steps.map((step, i) => (
             <li key={i}>
