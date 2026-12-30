@@ -7,10 +7,12 @@ import '@fontsource/titillium-web/700.css'
 import '@fontsource/titillium-web/700-italic.css'
 import '@fontsource/titillium-web/900.css'
 import './index.css'
+import { Analytics } from '@vercel/analytics/react'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <Analytics />
   </StrictMode>,
 )

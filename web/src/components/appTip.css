@@ -1,0 +1,138 @@
+/* Popup "Use o apexView como app": mesmo tom das janelas do site (feedback e apoio) */
+.app-tip {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 14px;
+  outline: none;
+}
+
+.app-tip::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.app-tip-box {
+  padding: 18px;
+}
+
+.app-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-tip-head img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.app-tip-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.1;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.app-tip-x {
+  align-self: flex-start;
+  padding: 2px 4px;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.app-tip-sub {
+  margin: 10px 0 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.app-tip-platform {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.app-tip-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-tip-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  font-size: 15px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.app-tip-steps i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.app-tip-steps svg {
+  vertical-align: -3px;
+}
+
+.app-tip-note {
+  margin: 12px 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.app-tip-ok {
+  width: 100%;
+}
+
+.app-tip-never {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* longe das quinas arredondadas do iPhone, como os botões flutuantes */
+@media (max-width: 600px) {
+  .app-tip {
+    width: min(400px, calc(100vw - 32px));
+  }
+}

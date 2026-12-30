@@ -16,6 +16,7 @@
     "@firebase/database": "^1.1.5",
     "@firebase/firestore": "^4.20.0",
     "@fontsource/titillium-web": "^5.3.0",
+    "@vercel/analytics": "^2.0.1",
     "maplibre-gl": "6.17.0",
     "modern-screenshot": "^4.7.0",
     "qrcode": "^1.5.4",
